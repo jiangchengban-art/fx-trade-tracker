@@ -308,6 +308,15 @@
 
       <form id="trade-form" class="space-y-4" autocomplete="off">
 
+        <!-- 入り直し記録モードのバナー -->
+        <div id="f-reentry-banner" class="hidden rounded-2xl p-3 flex items-center justify-between gap-2" style="background:#fdf2f8;border:2px solid #ec4899">
+          <div class="text-xs font-semibold" style="color:#be185d">
+            🔁 <span id="f-reentry-banner-text">ダマシからの入り直しとして記録中</span>
+          </div>
+          <button type="button" onclick="clearReentryContext()"
+            class="text-xs font-semibold px-2 py-1 rounded-lg flex-shrink-0" style="background:#fce7f3;color:#be185d">解除</button>
+        </div>
+
         <!-- 日時 -->
         <div class="bg-white rounded-2xl p-4 shadow-sm space-y-3">
           <div>
@@ -576,18 +585,92 @@
             <input type="hidden" id="f-fibretrace" value="">
           </div>
 
-          <!-- 損切りは今後排除可能か (result=stoploss のとき表示) -->
-          <div id="f-stoploss-avoidable-block" class="hidden deposit-hide">
-            <label class="block text-xs font-semibold uppercase tracking-wide mb-2" style="color:#f87171">🔍 この損切りは今後排除可能な理由だったか</label>
-            <div class="grid grid-cols-2 gap-2">
-              <button type="button" data-group="stoplossavoidable" data-prefix="f" data-value="yes"
-                onclick="selectToggle('stoplossavoidable','yes','f')"
-                class="toggle-btn py-2.5 rounded-xl text-xs font-semibold border-2 border-slate-200 text-slate-500 transition-all active:scale-95">🔧 排除可能</button>
-              <button type="button" data-group="stoplossavoidable" data-prefix="f" data-value="no"
-                onclick="selectToggle('stoplossavoidable','no','f')"
-                class="toggle-btn py-2.5 rounded-xl text-xs font-semibold border-2 border-slate-200 text-slate-500 transition-all active:scale-95">🛡️ 想定内</button>
+          <!-- 損切り分類 (result=stoploss のとき表示) -->
+          <div id="f-stoploss-type-block" class="hidden deposit-hide">
+            <label class="block text-xs font-semibold uppercase tracking-wide mb-2" style="color:#f87171">🔍 この損切りの種類</label>
+            <div class="grid grid-cols-1 gap-2">
+              <button type="button" data-group="stoplosstype" data-prefix="f" data-value="unavoidable"
+                onclick="selectToggle('stoplosstype','unavoidable','f')"
+                class="toggle-btn py-2.5 rounded-xl text-xs font-semibold border-2 border-slate-200 text-slate-500 transition-all active:scale-95">🛡️ やむを得ない</button>
+              <button type="button" data-group="stoplosstype" data-prefix="f" data-value="avoidable"
+                onclick="selectToggle('stoplosstype','avoidable','f')"
+                class="toggle-btn py-2.5 rounded-xl text-xs font-semibold border-2 border-slate-200 text-slate-500 transition-all active:scale-95">🔧 次回から回避可能</button>
+              <button type="button" data-group="stoplosstype" data-prefix="f" data-value="fakeout"
+                onclick="selectToggle('stoplosstype','fakeout','f')"
+                class="toggle-btn py-2.5 rounded-xl text-xs font-semibold border-2 border-slate-200 text-slate-500 transition-all active:scale-95">🎣 ダマシ発生→入り直し可能</button>
             </div>
-            <input type="hidden" id="f-stoplossavoidable" value="">
+            <input type="hidden" id="f-stoplosstype" value="">
+
+            <!-- ② 回避可能の理由 -->
+            <div id="f-avoid-reason-block" class="hidden mt-3 pl-3 border-l-4" style="border-color:#f59e0b">
+              <label class="block text-xs font-semibold uppercase tracking-wide mb-2" style="color:#f59e0b">🔧 回避できた理由</label>
+              <div class="grid grid-cols-2 gap-2">
+                <button type="button" data-group="avoidreason" data-prefix="f" data-value="early"
+                  onclick="selectToggle('avoidreason','early','f')"
+                  class="toggle-btn py-2.5 rounded-xl text-xs font-semibold border-2 border-slate-200 text-slate-500 transition-all active:scale-95">早すぎたエントリー</button>
+                <button type="button" data-group="avoidreason" data-prefix="f" data-value="env"
+                  onclick="selectToggle('avoidreason','env','f')"
+                  class="toggle-btn py-2.5 rounded-xl text-xs font-semibold border-2 border-slate-200 text-slate-500 transition-all active:scale-95">環境認識ミス</button>
+                <button type="button" data-group="avoidreason" data-prefix="f" data-value="event"
+                  onclick="selectToggle('avoidreason','event','f')"
+                  class="toggle-btn py-2.5 rounded-xl text-xs font-semibold border-2 border-slate-200 text-slate-500 transition-all active:scale-95">指標・イベント見落とし</button>
+                <button type="button" data-group="avoidreason" data-prefix="f" data-value="rule"
+                  onclick="selectToggle('avoidreason','rule','f')"
+                  class="toggle-btn py-2.5 rounded-xl text-xs font-semibold border-2 border-slate-200 text-slate-500 transition-all active:scale-95">ルール逸脱</button>
+                <button type="button" data-group="avoidreason" data-prefix="f" data-value="tight"
+                  onclick="selectToggle('avoidreason','tight','f')"
+                  class="toggle-btn py-2.5 rounded-xl text-xs font-semibold border-2 border-slate-200 text-slate-500 transition-all active:scale-95">損切位置が近すぎた</button>
+                <button type="button" data-group="avoidreason" data-prefix="f" data-value="other"
+                  onclick="selectToggle('avoidreason','other','f')"
+                  class="toggle-btn py-2.5 rounded-xl text-xs font-semibold border-2 border-slate-200 text-slate-500 transition-all active:scale-95">その他</button>
+              </div>
+              <input type="hidden" id="f-avoidreason" value="">
+            </div>
+
+            <!-- ③ ダマシ詳細 -->
+            <div id="f-fake-block" class="hidden mt-3 pl-3 border-l-4 space-y-3" style="border-color:#ec4899">
+              <div>
+                <label class="block text-xs font-semibold uppercase tracking-wide mb-2" style="color:#ec4899">🎣 ダマシの特徴 <span class="font-normal normal-case tracking-normal" style="color:#94a3b8">当てはまるものすべて</span></label>
+                <div id="f-fakesignals-btns" class="grid grid-cols-1 gap-1.5"></div>
+                <input type="hidden" id="f-fakesignals" value="">
+              </div>
+              <div class="grid grid-cols-2 gap-2">
+                <div>
+                  <label class="block text-xs font-semibold mb-1" style="color:#94a3b8">損切ライン超過</label>
+                  <div class="flex items-center gap-1">
+                    <input type="number" id="f-fake-depth" placeholder="例: 4" min="0" step="0.1"
+                      class="w-full border border-slate-200 rounded-xl px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-pink-400 select-text">
+                    <span class="text-xs text-slate-400 flex-shrink-0">pips</span>
+                  </div>
+                </div>
+                <div>
+                  <label class="block text-xs font-semibold mb-1" style="color:#94a3b8">戻るまでの時間</label>
+                  <div class="flex items-center gap-1">
+                    <input type="number" id="f-fake-recover" placeholder="例: 25" min="0" step="1"
+                      class="w-full border border-slate-200 rounded-xl px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-pink-400 select-text">
+                    <span class="text-xs text-slate-400 flex-shrink-0">分</span>
+                  </div>
+                </div>
+              </div>
+              <div id="f-slot-fake" class="img-slot" data-prefix="f" data-slot="fake">
+                <div class="text-xs font-semibold mb-1" style="color:#94a3b8">🎣 ダマシ発生チャート</div>
+                <div id="f-img-fake-preview"></div>
+                <label id="f-img-fake-label" class="flex items-center gap-1 cursor-pointer text-blue-400 text-xs font-semibold mt-1">
+                  <span class="w-7 h-7 rounded-lg flex items-center justify-center text-base" style="background:#1e3a5f;border:1.5px dashed #3b82f6">+</span>
+                  追加
+                  <input type="file" id="f-img-fake-input" accept="image/*" class="hidden" onchange="handleImgAdd('f','fake',event)">
+                </label>
+              </div>
+              <div>
+                <label class="block text-xs font-semibold mb-1" style="color:#94a3b8">ダマシの詳細メモ</label>
+                <textarea id="f-fakenote" rows="2" placeholder="どんなダマシだったか、入り直しの根拠など..."
+                  class="w-full border border-slate-200 rounded-xl px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-pink-400 select-text"></textarea>
+              </div>
+              <label class="flex items-center gap-2 cursor-pointer">
+                <input type="checkbox" id="f-reentry-eligible" class="w-4 h-4 rounded">
+                <span class="text-xs font-semibold" style="color:#ec4899">条件を満たしたので入り直し可と判断（1回まで）</span>
+              </label>
+            </div>
           </div>
 
           <!-- MA収束〜拡散期間 -->
@@ -1080,6 +1163,13 @@
       <div class="bg-white rounded-2xl p-4 shadow-sm mb-4">
         <h3 class="text-sm font-bold text-slate-600 mb-3">🔢 戻りエントリー分析</h3>
         <div id="fib-retrace-stats"></div>
+      </div>
+
+      <!-- 損切り分類 & ダマシ入り直し分析 -->
+      <div class="bg-white rounded-2xl p-4 shadow-sm mb-4">
+        <h3 class="text-sm font-bold text-slate-600 mb-1">🎣 損切り分類 & ダマシ入り直し分析</h3>
+        <p class="text-[10px] text-slate-400 mb-3">どんなダマシなら入り直しが有効かを数値で確認できます</p>
+        <div id="stoploss-stats"></div>
       </div>
 
       <!-- Calendar + Chance Rate -->
@@ -1651,6 +1741,8 @@
     } catch { return []; }
   }
   // Active trades: tombstones (deleted=true) とチャンス履歴・メモは除外
+  // 元トレードID → 入り直しトレード のキャッシュ（saveTradesLocal で無効化）
+  let _reentryMap = null;
   function dbLoad() { return dbLoadRaw().filter(t => !t.deleted && t._type !== 'chance' && t._type !== 'memo'); }
   function dbLoadChances() { return dbLoadRaw().filter(t => !t.deleted && t._type === 'chance'); }
   function dbLoadMemo() { return dbLoadRaw().find(t => t._type === 'memo' && !t.deleted) || null; }
@@ -1669,7 +1761,7 @@
   function stripImages(trades) {
     return trades.map(t => {
       if (!t || !t.images) return t;
-      return { ...t, images: { m15: null, h1: null, h4: null, d1: null, others: [] } };
+      return { ...t, images: emptyImgs() };
     });
   }
   // 一度でも容量オーバーしたら、以降そのセッションは画像を外して保存する
@@ -1677,6 +1769,7 @@
   // ローカル保存（容量オーバー時は画像を外してでも記録本体を必ず残す）
   // 戻り値: { ok, changed, stripped }
   function saveTradesLocal(trades) {
+    _reentryMap = null;   // 入り直しマップのキャッシュを無効化
     const current = localStorage.getItem(STORAGE_KEY) || '';
     if (!_leanMode) {
       const full = JSON.stringify(trades);
@@ -1769,8 +1862,9 @@
   // t.images 内の Base64（"data:" で始まる）だけを Storage にアップロードし、URL に置き換える
   // 既に URL のもの・null はそのまま素通し
   async function uploadTradeImages(tradeId, imgs) {
-    const result = { m15: imgs.m15 || null, h1: imgs.h1 || null, h4: imgs.h4 || null, d1: imgs.d1 || null, others: [...(imgs.others || [])] };
-    for (const slot of ['m15', 'h1', 'h4', 'd1']) {
+    const result = { others: [...(imgs.others || [])] };
+    IMG_SLOTS.forEach(s => { result[s] = imgs[s] || null; });
+    for (const slot of IMG_SLOTS) {
       if (result[slot] && result[slot].startsWith('data:')) {
         try { result[slot] = await uploadImageToStorage(result[slot], `trades/${tradeId}/${slot}.jpg`); }
         catch (e) { console.warn('画像アップロード失敗:', slot, e); }
@@ -1786,11 +1880,11 @@
   }
   function hasAnyImage(imgs) {
     if (!imgs) return false;
-    return !!(imgs.m15 || imgs.h1 || imgs.h4 || imgs.d1 || (imgs.others && imgs.others.length > 0));
+    return !!(IMG_SLOTS.some(s => imgs[s]) || (imgs.others && imgs.others.length > 0));
   }
   function hasBase64Images(t) {
     if (!t || !t.images) return false;
-    const vals = [t.images.m15, t.images.h1, t.images.h4, t.images.d1, ...(t.images.others || [])];
+    const vals = [...IMG_SLOTS.map(s => t.images[s]), ...(t.images.others || [])];
     return vals.some(v => typeof v === 'string' && v.startsWith('data:'));
   }
   // Console から実行可能: 既存トレードの Base64 画像を Firebase Storage に一括移行
@@ -1840,8 +1934,19 @@
   let confirmCb    = null;
   let toastTimer   = null;
   // Image state
-  // images: { m15: null|base64, h1: null|base64, h4: null|base64, d1: null|base64, others: [] }
-  function emptyImgs() { return { m15: null, h1: null, h4: null, d1: null, others: [] }; }
+  // images: { m15|h1|h4|d1|fake: null|base64|URL, others: [] }
+  const IMG_SLOTS = ['m15','h1','h4','d1','fake'];
+  function emptyImgs() {
+    const o = { others: [] };
+    IMG_SLOTS.forEach(s => { o[s] = null; });
+    return o;
+  }
+  // 入力中ストア（fImgs / eImgs）からトレード保存用のコピーを作る
+  function cloneImgs(store) {
+    const o = { others: [...(store.others || [])] };
+    IMG_SLOTS.forEach(s => { o[s] = store[s] || null; });
+    return o;
+  }
   let fImgs = emptyImgs();
   let eImgs = emptyImgs();
   let viewerImgs   = [];
@@ -1850,6 +1955,8 @@
   // Tag state
   let fTags = [];
   let eTags = [];
+  // 入り直し記録モード: 元の損切りトレード ID を保持（登録完了 or キャンセルでクリア）
+  let _pendingReentryFrom = null;
   // Select-mode state (history bulk delete)
   let _selectMode = false;
   const _selectedIds = new Set();
@@ -1941,7 +2048,7 @@
         const remoteTrades = data.map(row => {
           const t = row.data;
           const imgs = t.images;
-          if (imgs && (imgs.m15 || imgs.h1 || imgs.h4 || imgs.d1 || (imgs.others && imgs.others.length > 0))) {
+          if (hasAnyImage(imgs)) {
             remoteImgIds.add(t.id);
           }
           return t;
@@ -1978,6 +2085,9 @@
     // Supabase 設定残骸を削除
     localStorage.removeItem('fx_sb_config');
     localStorage.removeItem('fx_sb_last_sync');
+
+    // ダマシ特徴チェックリストを FAKE_SIGNALS から生成（登録フォーム用）
+    buildFakeSignalButtons('f');
 
     // Header date
     const now = new Date();
@@ -2135,9 +2245,18 @@
       match: 'border-emerald-500 bg-emerald-50 text-emerald-700',
       miss:  'border-red-500 bg-red-50 text-red-700',
     },
-    stoplossavoidable: {
-      yes: 'border-amber-500 bg-amber-50 text-amber-700',
-      no:  'border-slate-400 bg-slate-100 text-slate-600',
+    stoplosstype: {
+      unavoidable: 'border-slate-400 bg-slate-100 text-slate-600',
+      avoidable:   'border-amber-500 bg-amber-50 text-amber-700',
+      fakeout:     'border-pink-500 bg-pink-50 text-pink-700',
+    },
+    avoidreason: {
+      early: 'border-amber-500 bg-amber-50 text-amber-700',
+      env:   'border-amber-500 bg-amber-50 text-amber-700',
+      event: 'border-amber-500 bg-amber-50 text-amber-700',
+      rule:  'border-red-500 bg-red-50 text-red-700',
+      tight: 'border-amber-500 bg-amber-50 text-amber-700',
+      other: 'border-slate-400 bg-slate-100 text-slate-600',
     },
     fibretrace: {
       '23.6': 'border-cyan-500 bg-cyan-50 text-cyan-700',
@@ -2147,6 +2266,8 @@
     },
   };
   const INACTIVE_STYLE = 'border-slate-200 text-slate-500';
+  // 複数選択チェックリスト（fakesignals など）の選択中スタイル
+  const MULTI_ACTIVE_STYLE = 'border-pink-500 bg-pink-50 text-pink-700';
 
   // トグルグループの選択値と見た目をリセットする共通ヘルパー
   function clearToggleGroup(p, group) {
@@ -2155,6 +2276,38 @@
     document.querySelectorAll(`[data-group="${group}"][data-prefix="${p}"]`).forEach(b => {
       b.className = 'toggle-btn py-2.5 rounded-xl text-xs font-semibold border-2 transition-all active:scale-95 ' + INACTIVE_STYLE;
     });
+  }
+
+  // ------------------------------------------------------------
+  // 複数選択トグル（hidden input にカンマ区切りで保持）
+  // selectToggle が単一選択専用なのに対し、こちらは複数チェック用
+  // ------------------------------------------------------------
+  const MULTI_BASE_CLASS = 'toggle-btn py-2 px-2 rounded-xl text-[11px] font-semibold border-2 text-left transition-all active:scale-95';
+
+  function getMultiValues(group, prefix) {
+    const hidden = document.getElementById(prefix + '-' + group);
+    if (!hidden || !hidden.value) return [];
+    return hidden.value.split(',').filter(Boolean);
+  }
+
+  function paintMulti(group, prefix, values) {
+    document.querySelectorAll(`[data-group="${group}"][data-prefix="${prefix}"]`).forEach(btn => {
+      const active = values.includes(btn.dataset.value);
+      btn.className = MULTI_BASE_CLASS + ' ' + (active ? MULTI_ACTIVE_STYLE : INACTIVE_STYLE);
+    });
+  }
+
+  function setMultiValues(group, values, prefix) {
+    const arr = Array.isArray(values) ? values.filter(Boolean) : [];
+    const hidden = document.getElementById(prefix + '-' + group);
+    if (hidden) hidden.value = arr.join(',');
+    paintMulti(group, prefix, arr);
+  }
+
+  function toggleMulti(group, value, prefix) {
+    const cur = getMultiValues(group, prefix);
+    const next = cur.includes(value) ? cur.filter(v => v !== value) : [...cur, value];
+    setMultiValues(group, next, prefix);
   }
 
   // ============================================================
@@ -2215,7 +2368,138 @@
     return (sel && sel !== '__new__') ? sel : uid();
   }
 
-  // プロ同期（entry のみ）/ 損切排除可能（entry かつ 損切のみ）ブロックの表示制御
+  // ============================================================
+  // ダマシからの入り直し（1回まで）
+  // ============================================================
+  // 元トレードID → 入り直しトレード のマップ。
+  // 履歴カード1枚ごとに dbLoad() が走るのを避けるためキャッシュする
+  // （saveTradesLocal で無効化されるので、保存・同期のたびに作り直される）
+  function reentryMap() {
+    if (_reentryMap) return _reentryMap;
+    _reentryMap = {};
+    dbLoad().forEach(t => { if (t.reentryFrom) _reentryMap[t.reentryFrom] = t; });
+    return _reentryMap;
+  }
+  // 指定トレードに紐づく入り直しトレードを返す（無ければ null）
+  function findReentryOf(tradeId) {
+    return reentryMap()[tradeId] || null;
+  }
+
+  function clearReentryContext() {
+    _pendingReentryFrom = null;
+    document.getElementById('f-reentry-banner')?.classList.add('hidden');
+  }
+
+  // 履歴カードの「🔁 入り直しを記録」から呼ばれる。
+  // 元トレードの銘柄・時間足・手法を引き継いで登録タブを開く。
+  function startReentry(tradeId) {
+    const src = dbLoad().find(t => t.id === tradeId);
+    if (!src) { showToast('⚠ 元のトレードが見つかりません'); return; }
+    if (findReentryOf(tradeId)) { showToast('⚠ このトレードには既に入り直しが記録されています'); return; }
+
+    switchTab('register');
+    resetRegisterForm();
+
+    _pendingReentryFrom = tradeId;
+    const banner = document.getElementById('f-reentry-banner');
+    const text   = document.getElementById('f-reentry-banner-text');
+    if (text) text.textContent = `${fmtDate(src.datetimeEntry || src.datetime)} ${src.pair || ''} の損切りからの入り直しとして記録中`;
+    banner?.classList.remove('hidden');
+
+    // 銘柄・時間足・手法を引き継ぐ
+    const setVal = (id, v) => { const el = document.getElementById(id); if (el && v) el.value = v; };
+    setVal('f-pair-main', src.pairMain || src.pair);
+    setVal('f-pair-sub',  src.pairSub);
+    setVal('f-timeframe', src.timeframe);
+    setVal('f-method',    src.method);
+    selectToggle('status', 'entry');   // 登録フォームの status トグルは data-prefix なし
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+    showToast('🔁 入り直しの登録を開始しました');
+  }
+
+  // ------------------------------------------------------------
+  // 損切り分類ブロックの表示制御
+  //   親: entry かつ result=stoploss のときだけ表示
+  //   子: stoplossType の値で ②回避理由 / ③ダマシ詳細 を出し分ける
+  // 非表示になった項目は値も必ずクリアする（他分類の値が混入するのを防ぐ）
+  // ------------------------------------------------------------
+  function clearFakeInputs(p) {
+    setMultiValues('fakesignals', [], p);
+    const depth = document.getElementById(p + '-fake-depth');
+    if (depth) depth.value = '';
+    const rec = document.getElementById(p + '-fake-recover');
+    if (rec) rec.value = '';
+    const note = document.getElementById(p + '-fakenote');
+    if (note) note.value = '';
+    const chk = document.getElementById(p + '-reentry-eligible');
+    if (chk) chk.checked = false;
+    // ダマシ画像も破棄（他分類には存在しないスロットのため）
+    const store = p === 'f' ? fImgs : eImgs;
+    if (store) store.fake = null;
+    renderImgPreview(p);
+  }
+
+  function updateStoplossBlocks(p, showParent) {
+    const parent = document.getElementById(p + '-stoploss-type-block');
+    if (!parent) return;
+    parent.classList.toggle('hidden', !showParent);
+    if (!showParent) clearToggleGroup(p, 'stoplosstype');
+
+    const type = showParent ? (document.getElementById(p + '-stoplosstype')?.value || '') : '';
+
+    const avoidBlock = document.getElementById(p + '-avoid-reason-block');
+    if (avoidBlock) {
+      const show = type === 'avoidable';
+      avoidBlock.classList.toggle('hidden', !show);
+      if (!show) clearToggleGroup(p, 'avoidreason');
+    }
+    const fakeBlock = document.getElementById(p + '-fake-block');
+    if (fakeBlock) {
+      const show = type === 'fakeout';
+      fakeBlock.classList.toggle('hidden', !show);
+      if (!show) clearFakeInputs(p);
+    }
+  }
+
+  // 損切り分類まわりのフィールドを収集する（保存時の共通処理）
+  // 分類に合致しない項目は必ず null/[] に落とす（分類変更時の値の残留を防ぐ）
+  function collectStoplossFields(p, status, result) {
+    const empty = {
+      stoplossType: null, avoidReason: null,
+      fakeSignals: [], fakeNote: '', fakeDepthPips: null, fakeRecoverMin: null,
+      reentryEligible: null,
+    };
+    if (status !== 'entry' || result !== 'stoploss') return empty;
+    const type = document.getElementById(p + '-stoplosstype')?.value || null;
+    if (!type) return empty;
+    const out = { ...empty, stoplossType: type };
+    if (type === 'avoidable') {
+      out.avoidReason = document.getElementById(p + '-avoidreason')?.value || null;
+    }
+    if (type === 'fakeout') {
+      out.fakeSignals    = getMultiValues('fakesignals', p);
+      out.fakeNote       = document.getElementById(p + '-fakenote')?.value.trim() || '';
+      out.fakeDepthPips  = parseFloat(document.getElementById(p + '-fake-depth')?.value) ;
+      out.fakeRecoverMin = parseFloat(document.getElementById(p + '-fake-recover')?.value);
+      if (!isFinite(out.fakeDepthPips))  out.fakeDepthPips  = null;
+      if (!isFinite(out.fakeRecoverMin)) out.fakeRecoverMin = null;
+      out.reentryEligible = document.getElementById(p + '-reentry-eligible')?.checked ? 'yes' : 'no';
+    }
+    return out;
+  }
+
+  // ダマシ特徴チェックリストのボタン群を FAKE_SIGNALS から組み立てる
+  function buildFakeSignalButtons(p) {
+    const wrap = document.getElementById(p + '-fakesignals-btns');
+    if (!wrap) return;
+    wrap.innerHTML = Object.entries(FAKE_SIGNALS).map(([key, label]) =>
+      `<button type="button" data-group="fakesignals" data-prefix="${p}" data-value="${key}"
+        onclick="toggleMulti('fakesignals','${key}','${p}')"
+        class="${MULTI_BASE_CLASS} ${INACTIVE_STYLE}">${label}</button>`
+    ).join('');
+  }
+
+  // プロ同期（entry のみ）/ 損切り分類（entry かつ 損切のみ）ブロックの表示制御
   function updateEntryQualityBlocks(p) {
     const status  = document.getElementById(p + '-status')?.value || '';
     const result  = document.getElementById(p + '-result')?.value || '';
@@ -2230,12 +2514,7 @@
       fibBlock.classList.toggle('hidden', !isEntry);
       if (!isEntry) clearToggleGroup(p, 'fibretrace');
     }
-    const saBlock = document.getElementById(p + '-stoploss-avoidable-block');
-    if (saBlock) {
-      const show = isEntry && result === 'stoploss';
-      saBlock.classList.toggle('hidden', !show);
-      if (!show) clearToggleGroup(p, 'stoplossavoidable');
-    }
+    updateStoplossBlocks(p, isEntry && result === 'stoploss');
     // 分散エントリーブロック（entry のみ）。非表示時はチェック解除＆select隠す
     const bkBlock = document.getElementById(p + '-basket-block');
     if (bkBlock) {
@@ -2256,14 +2535,18 @@
       const active = btn.dataset.value === value;
       btn.className = btn.className
         .replace(/border-\S+|bg-\S+|text-\S+/g, '').trim();
-      const isSmall = group === 'result' || group === 'skipreason' || group === 'breakeventouch' || group === 'mashape' || group === 'protiming' || group === 'stoplossavoidable' || group === 'fibretrace';
+      const isSmall = ['result','skipreason','breakeventouch','mashape','protiming','fibretrace','stoplosstype','avoidreason'].includes(group);
       const base = `toggle-btn py-2.5 rounded-xl ${isSmall ? 'text-xs' : 'text-sm'} font-semibold border-2 transition-all active:scale-95`;
       btn.className = base + ' ' + (active ? TOGGLE_STYLES[group][value] : INACTIVE_STYLE);
     });
 
-    // プロ同期 / 損切排除可能ブロック: status・result どちらの変化でも再評価
+    // プロ同期 / 損切り分類ブロック: status・result どちらの変化でも再評価
     if (group === 'result' || group === 'status') {
       updateEntryQualityBlocks(prefix || 'f');
+    }
+    // 損切り分類を選ぶと ②回避理由 / ③ダマシ詳細 の出し分けが変わる
+    if (group === 'stoplosstype') {
+      updateStoplossBlocks(prefix || 'f', true);
     }
 
     // Show/hide blocks when status changes
@@ -2352,7 +2635,7 @@
         result:    '',
         status,
         reason:    document.getElementById('f-reason').value.trim(),
-        images:    { m15: null, h1: null, h4: null, d1: null, others: [] },
+        images:    emptyImgs(),
         tags:      [],
         skipReason: null,
         breakevenTouch: null,
@@ -2362,6 +2645,8 @@
         stoplossAvoidable: null,
         fibRetrace: null,
         groupId: null,
+        reentryFrom: null,
+        ...collectStoplossFields('f', status, ''),
         createdAt: new Date().toISOString(),
       };
     } else {
@@ -2383,16 +2668,18 @@
         result,
         status,
         reason:    document.getElementById('f-reason').value.trim(),
-        images:    { m15: fImgs.m15, h1: fImgs.h1, h4: fImgs.h4, d1: fImgs.d1, others: [...fImgs.others] },
+        images:    cloneImgs(fImgs),
         tags:      [...fTags],
         skipReason: isSkipStatus(status) ? (document.getElementById('f-skipreason').value || null) : null,
         breakevenTouch: document.getElementById('f-breakeventouch').value || null,
         maShape: document.getElementById('f-mashape').value || null,
         maConvDuration: parseFloat(document.getElementById('f-ma-conv').value) || null,
         proTiming: status === 'entry' ? (document.getElementById('f-protiming').value || null) : null,
-        stoplossAvoidable: (status === 'entry' && result === 'stoploss') ? (document.getElementById('f-stoplossavoidable').value || null) : null,
+        stoplossAvoidable: null,
         fibRetrace: status === 'entry' ? (document.getElementById('f-fibretrace').value || null) : null,
         groupId: resolveGroupId('f', status),
+        reentryFrom: _pendingReentryFrom || null,
+        ...collectStoplossFields('f', status, result),
         createdAt: new Date().toISOString(),
       };
     }
@@ -2433,11 +2720,15 @@
     fTags = [];
     renderTagChips('f');
     // 条件表示ブロックを初期状態（非表示・未選択）に戻す
-    ['skipreason','breakeventouch','mashape','protiming','stoplossavoidable','fibretrace'].forEach(g => clearToggleGroup('f', g));
+    ['skipreason','breakeventouch','mashape','protiming','fibretrace','stoplosstype','avoidreason'].forEach(g => clearToggleGroup('f', g));
     document.getElementById('f-skip-block')?.classList.add('hidden');
     document.getElementById('f-protiming-block')?.classList.add('hidden');
     document.getElementById('f-fibretrace-block')?.classList.add('hidden');
-    document.getElementById('f-stoploss-avoidable-block')?.classList.add('hidden');
+    clearFakeInputs('f');
+    document.getElementById('f-stoploss-type-block')?.classList.add('hidden');
+    document.getElementById('f-avoid-reason-block')?.classList.add('hidden');
+    document.getElementById('f-fake-block')?.classList.add('hidden');
+    clearReentryContext();
     // 分散エントリー: チェック解除・select非表示・初期化
     document.getElementById('f-basket-block')?.classList.add('hidden');
     const fBasketChk = document.getElementById('f-basket-check');
@@ -2647,6 +2938,40 @@
 
     const pnlVisible = (t.status === 'entry' || t.status === 'miss') && t.pnl != null && t.pnl !== 0;
 
+    // 損切り分類 + ダマシ詳細 + 入り直し導線
+    const slType = getStoplossType(t);
+    let stoplossHtml = '';
+    if (slType) {
+      const def = STOPLOSS_TYPES[slType];
+      stoplossHtml += `<div class="text-[10px] mt-0.5"><span style="color:#94a3b8">損切: </span><span style="color:${def.color};font-weight:600">${def.label}</span>`;
+      if (slType === 'avoidable' && t.avoidReason) {
+        stoplossHtml += `<span style="color:#94a3b8"> — ${AVOID_REASONS[t.avoidReason] || ''}</span>`;
+      }
+      stoplossHtml += '</div>';
+    }
+    if (slType === 'fakeout') {
+      const sigs = (t.fakeSignals || []).filter(s => FAKE_SIGNALS[s]);
+      if (sigs.length) {
+        stoplossHtml += `<div class="flex gap-1 flex-wrap mt-1">${sigs.map(s =>
+          `<span class="text-[10px] px-1.5 py-0.5 rounded-full" style="background:#fce7f3;color:#be185d">${FAKE_SIGNALS[s]}</span>`).join('')}</div>`;
+      }
+      const metrics = [];
+      if (t.fakeDepthPips  != null) metrics.push(`超過 ${t.fakeDepthPips}pips`);
+      if (t.fakeRecoverMin != null) metrics.push(`${t.fakeRecoverMin}分で復帰`);
+      if (metrics.length) {
+        stoplossHtml += `<div class="text-[10px] mt-0.5" style="color:#ec4899;font-weight:600">🎣 ${metrics.join(' / ')}</div>`;
+      }
+      if (t.reentryEligible === 'yes' && !selectMode) {
+        const re = findReentryOf(t.id);
+        stoplossHtml += re
+          ? `<div class="text-[10px] mt-1" style="color:#10b981;font-weight:600">✅ 入り直し済み（${re.pnl > 0 ? '+' : ''}${(re.pnl || 0).toLocaleString()}円）</div>`
+          : `<div class="mt-1"><button onclick="event.stopPropagation();startReentry('${t.id}')" class="text-[10px] font-semibold px-2 py-1 rounded-lg" style="background:#fce7f3;color:#be185d;border:1px solid #f9a8d4">🔁 入り直しを記録</button></div>`;
+      }
+    }
+    const reentryBadge = t.reentryFrom
+      ? `<div class="text-[10px] mt-0.5"><span style="color:#818cf8;font-weight:600">🔁 ダマシからの入り直し</span></div>`
+      : '';
+
     return `<div class="bg-white rounded-2xl p-3.5 shadow-sm mb-1 ${isSelected ? 'ring-2 ring-red-400' : ''}" ${selectMode ? `onclick="toggleTradeSelect('${t.id}')"` : ''}>
       <div class="flex items-start justify-between mb-1.5">
         <div class="flex items-center flex-wrap gap-1.5 flex-1 min-w-0 pr-1">
@@ -2676,7 +3001,8 @@
           <div class="text-[10px] text-slate-400 mt-1">${timeStr}</div>
           ${t.maConvDuration ? `<div class="text-[10px] mt-0.5"><span style="color:#94a3b8">MA収束: </span><span style="color:#34d399;font-weight:600">${t.maConvDuration}h</span></div>` : ''}
           ${t.proTiming ? `<div class="text-[10px] mt-0.5"><span style="color:#94a3b8">🎯 </span><span style="color:${t.proTiming === 'match' ? '#10b981' : '#f87171'};font-weight:600">${t.proTiming === 'match' ? 'プロ同期' : 'タイミングずれ'}</span></div>` : ''}
-          ${t.stoplossAvoidable ? `<div class="text-[10px] mt-0.5"><span style="color:#94a3b8">損切: </span><span style="color:${t.stoplossAvoidable === 'yes' ? '#f59e0b' : '#94a3b8'};font-weight:600">${t.stoplossAvoidable === 'yes' ? '🔧 排除可能' : '🛡️ 想定内'}</span></div>` : ''}
+          ${stoplossHtml}
+          ${reentryBadge}
           ${t.breakevenTouch === 'touch' ? `<div class="text-[10px] mt-0.5"><span style="color:#f59e0b;font-weight:600">⚡ 1タッチ保有継続</span></div>` : t.breakevenTouch === 'stoploss' ? `<div class="text-[10px] mt-0.5"><span style="color:#94a3b8;font-weight:600">⚡ 2回タッチで決済</span></div>` : ''}
           ${t.fibRetrace ? `<div class="text-[10px] mt-0.5"><span style="color:#06b6d4;font-weight:600">🔢 戻り${t.fibRetrace}%</span></div>` : ''}
           ${t.groupId ? `<div class="text-[10px] mt-0.5"><span style="color:#818cf8;font-weight:600">🔗 分散エントリー</span></div>` : ''}
@@ -2857,7 +3183,35 @@
       </button>`
     ).join('');
     const ptBlockHidden = t.status === 'entry' ? '' : 'hidden';
-    const saBlockHidden = (t.status === 'entry' && t.result === 'stoploss') ? '' : 'hidden';
+    // 損切り分類（旧 stoplossAvoidable は getStoplossType で3分類に解決して初期選択に反映）
+    const saBlockHidden  = (t.status === 'entry' && t.result === 'stoploss') ? '' : 'hidden';
+    const eSlType        = saBlockHidden ? null : getStoplossType(t);
+    const avoidBlockHidden = eSlType === 'avoidable' ? '' : 'hidden';
+    const fakeBlockHidden  = eSlType === 'fakeout'   ? '' : 'hidden';
+    const stoplossTypeBtns = Object.entries(STOPLOSS_TYPES).map(([v, def]) =>
+      `<button type="button" data-group="stoplosstype" data-prefix="e" data-value="${v}"
+        onclick="selectToggle('stoplosstype','${v}','e')"
+        class="toggle-btn py-2.5 rounded-xl text-xs font-semibold border-2 transition-all active:scale-95
+          ${eSlType === v ? TOGGLE_STYLES.stoplosstype[v] : INACTIVE_STYLE}">
+        ${def.label}
+      </button>`
+    ).join('');
+    const avoidReasonBtns = Object.entries(AVOID_REASONS).map(([v, label]) =>
+      `<button type="button" data-group="avoidreason" data-prefix="e" data-value="${v}"
+        onclick="selectToggle('avoidreason','${v}','e')"
+        class="toggle-btn py-2.5 rounded-xl text-xs font-semibold border-2 transition-all active:scale-95
+          ${t.avoidReason === v ? TOGGLE_STYLES.avoidreason[v] : INACTIVE_STYLE}">
+        ${label}
+      </button>`
+    ).join('');
+    const eFakeSignals = t.fakeSignals || [];
+    const fakeSignalBtns = Object.entries(FAKE_SIGNALS).map(([v, label]) =>
+      `<button type="button" data-group="fakesignals" data-prefix="e" data-value="${v}"
+        onclick="toggleMulti('fakesignals','${v}','e')"
+        class="${MULTI_BASE_CLASS} ${eFakeSignals.includes(v) ? MULTI_ACTIVE_STYLE : INACTIVE_STYLE}">
+        ${label}
+      </button>`
+    ).join('');
     const basketBlockHidden = t.status === 'entry' ? '' : 'hidden';
     const fibBlockHidden = t.status === 'entry' ? '' : 'hidden';
     const fibRetraceBtns = ['23.6','38.2','50.0','61.8'].map(v =>
@@ -2866,14 +3220,6 @@
         class="toggle-btn py-2.5 rounded-xl text-xs font-semibold border-2 transition-all active:scale-95
           ${t.fibRetrace === v ? TOGGLE_STYLES.fibretrace[v] : INACTIVE_STYLE}">
         ${v}%
-      </button>`
-    ).join('');
-    const stoplossAvoidableBtns = [['yes','🔧 排除可能'],['no','🛡️ 想定内']].map(([v, label]) =>
-      `<button type="button" data-group="stoplossavoidable" data-prefix="e" data-value="${v}"
-        onclick="selectToggle('stoplossavoidable','${v}','e')"
-        class="toggle-btn py-2.5 rounded-xl text-xs font-semibold border-2 transition-all active:scale-95
-          ${t.stoplossAvoidable === v ? TOGGLE_STYLES.stoplossavoidable[v] : INACTIVE_STYLE}">
-        ${label}
       </button>`
     ).join('');
     const beBlockHidden = '';
@@ -2977,10 +3323,60 @@
           <div class="grid grid-cols-2 gap-2">${fibRetraceBtns}</div>
           <input type="hidden" id="e-fibretrace" value="${t.fibRetrace || ''}">
         </div>
-        <div id="e-stoploss-avoidable-block" class="${saBlockHidden} deposit-hide">
-          <label class="block text-xs font-semibold uppercase tracking-wide mb-2" style="color:#f87171">🔍 この損切りは今後排除可能な理由だったか</label>
-          <div class="grid grid-cols-2 gap-2">${stoplossAvoidableBtns}</div>
-          <input type="hidden" id="e-stoplossavoidable" value="${t.stoplossAvoidable || ''}">
+        <div id="e-stoploss-type-block" class="${saBlockHidden} deposit-hide">
+          <label class="block text-xs font-semibold uppercase tracking-wide mb-2" style="color:#f87171">🔍 この損切りの種類</label>
+          <div class="grid grid-cols-1 gap-2">${stoplossTypeBtns}</div>
+          <input type="hidden" id="e-stoplosstype" value="${eSlType || ''}">
+
+          <div id="e-avoid-reason-block" class="${avoidBlockHidden} mt-3 pl-3 border-l-4" style="border-color:#f59e0b">
+            <label class="block text-xs font-semibold uppercase tracking-wide mb-2" style="color:#f59e0b">🔧 回避できた理由</label>
+            <div class="grid grid-cols-2 gap-2">${avoidReasonBtns}</div>
+            <input type="hidden" id="e-avoidreason" value="${t.avoidReason || ''}">
+          </div>
+
+          <div id="e-fake-block" class="${fakeBlockHidden} mt-3 pl-3 border-l-4 space-y-3" style="border-color:#ec4899">
+            <div>
+              <label class="block text-xs font-semibold uppercase tracking-wide mb-2" style="color:#ec4899">🎣 ダマシの特徴 <span class="font-normal normal-case tracking-normal text-slate-400">当てはまるものすべて</span></label>
+              <div id="e-fakesignals-btns" class="grid grid-cols-1 gap-1.5">${fakeSignalBtns}</div>
+              <input type="hidden" id="e-fakesignals" value="${eFakeSignals.join(',')}">
+            </div>
+            <div class="grid grid-cols-2 gap-2">
+              <div>
+                <label class="block text-xs font-semibold mb-1 text-slate-400">損切ライン超過</label>
+                <div class="flex items-center gap-1">
+                  <input type="number" id="e-fake-depth" placeholder="例: 4" min="0" step="0.1" value="${t.fakeDepthPips ?? ''}"
+                    class="w-full border border-slate-200 rounded-xl px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-pink-400 select-text">
+                  <span class="text-xs text-slate-400 flex-shrink-0">pips</span>
+                </div>
+              </div>
+              <div>
+                <label class="block text-xs font-semibold mb-1 text-slate-400">戻るまでの時間</label>
+                <div class="flex items-center gap-1">
+                  <input type="number" id="e-fake-recover" placeholder="例: 25" min="0" step="1" value="${t.fakeRecoverMin ?? ''}"
+                    class="w-full border border-slate-200 rounded-xl px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-pink-400 select-text">
+                  <span class="text-xs text-slate-400 flex-shrink-0">分</span>
+                </div>
+              </div>
+            </div>
+            <div id="e-slot-fake" class="img-slot" data-prefix="e" data-slot="fake">
+              <div class="text-xs font-semibold mb-1 text-slate-400">🎣 ダマシ発生チャート</div>
+              <div id="e-img-fake-preview"></div>
+              <label id="e-img-fake-label" class="flex items-center gap-1 cursor-pointer text-blue-400 text-xs font-semibold mt-1">
+                <span class="w-7 h-7 rounded-lg flex items-center justify-center text-base" style="background:#1e3a5f;border:1.5px dashed #3b82f6">+</span>
+                追加
+                <input type="file" id="e-img-fake-input" accept="image/*" class="hidden" onchange="handleImgAdd('e','fake',event)">
+              </label>
+            </div>
+            <div>
+              <label class="block text-xs font-semibold mb-1 text-slate-400">ダマシの詳細メモ</label>
+              <textarea id="e-fakenote" rows="2" placeholder="どんなダマシだったか、入り直しの根拠など..."
+                class="w-full border border-slate-200 rounded-xl px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-pink-400 select-text">${esc(t.fakeNote || '')}</textarea>
+            </div>
+            <label class="flex items-center gap-2 cursor-pointer">
+              <input type="checkbox" id="e-reentry-eligible" class="w-4 h-4 rounded" ${t.reentryEligible === 'yes' ? 'checked' : ''}>
+              <span class="text-xs font-semibold" style="color:#ec4899">条件を満たしたので入り直し可と判断（1回まで）</span>
+            </label>
+          </div>
         </div>
         <div class="deposit-hide">
           <label class="block text-xs font-semibold uppercase tracking-wide mb-1" style="color:#34d399">MA収束〜拡散期間 <span class="font-normal normal-case tracking-normal text-slate-400">GC/DC後→拡散まで（時間）</span></label>
@@ -3069,7 +3465,7 @@
     if (wrap) wrap.classList.toggle('edit-deposit', isDepositStatus(t.status));
     // Load existing images into edit state
     if (t.images && !Array.isArray(t.images)) {
-      eImgs = { m15: t.images.m15||null, h1: t.images.h1||null, h4: t.images.h4||null, d1: t.images.d1||null, others: [...(t.images.others||[])] };
+      eImgs = cloneImgs(t.images);
     } else if (Array.isArray(t.images)) {
       // backward compat: old flat array → put all in others
       eImgs = emptyImgs();
@@ -3113,6 +3509,7 @@
         stoplossAvoidable: null,
         fibRetrace: null,
         groupId: null,
+        ...collectStoplossFields('e', newStatus, ''),
         reason:    document.getElementById('e-reason').value.trim(),
         tags:      [],
         updatedAt: new Date().toISOString(),
@@ -3138,11 +3535,12 @@
         maShape: document.getElementById('e-mashape').value || null,
         maConvDuration: parseFloat(document.getElementById('e-ma-conv').value) || null,
         proTiming: newStatus === 'entry' ? (document.getElementById('e-protiming').value || null) : null,
-        stoplossAvoidable: (newStatus === 'entry' && document.getElementById('e-result').value === 'stoploss') ? (document.getElementById('e-stoplossavoidable').value || null) : null,
+        stoplossAvoidable: null,
         fibRetrace: newStatus === 'entry' ? (document.getElementById('e-fibretrace').value || null) : null,
         groupId: resolveGroupId('e', newStatus),
+        ...collectStoplossFields('e', newStatus, document.getElementById('e-result').value),
         reason:    document.getElementById('e-reason').value.trim(),
-        images:    { m15: eImgs.m15, h1: eImgs.h1, h4: eImgs.h4, d1: eImgs.d1, others: [...eImgs.others] },
+        images:    cloneImgs(eImgs),
         tags:      [...eTags],
         updatedAt: new Date().toISOString(),
       };
@@ -3369,6 +3767,7 @@
     renderBeTouchStats(trades);
     renderBasketStats(trades);
     renderFibRetraceStats(trades);
+    renderStoplossStats(trades);
     renderCapitalChart();
     renderChanceRate();
   }
@@ -5096,7 +5495,7 @@
   // ============================================================
   function exportCSV() {
     const trades = dbLoad();
-    const headers = ['日時','エグジット日時','ステータス','手法','メイン通貨','サブ通貨','時間足','結果','損益(円)','見送り理由','建値タッチ','MAシェイプ','MA収束期間(h)','プロ同期','損切排除可能','フィボ戻し(%)','グループID','タグ','メモ'];
+    const headers = ['日時','エグジット日時','ステータス','手法','メイン通貨','サブ通貨','時間足','結果','損益(円)','見送り理由','建値タッチ','MAシェイプ','MA収束期間(h)','プロ同期','損切分類','回避理由','ダマシ特徴','ダマシ深さ(pips)','復帰(分)','入り直し可否','入り直し元ID','フィボ戻し(%)','グループID','タグ','メモ'];
     const methodLabel = { '1':'乖離埋め', '2':'3波狙い', '3':'その他' };
     const rows = trades.map(t => [
       t.datetime        || '',
@@ -5113,7 +5512,13 @@
       t.maShape         || '',
       t.maConvDuration  ?? '',
       t.proTiming === 'match' ? 'できた' : t.proTiming === 'miss' ? 'できなかった' : '',
-      t.stoplossAvoidable === 'yes' ? '排除可能' : t.stoplossAvoidable === 'no' ? '想定内' : '',
+      STOPLOSS_TYPES[getStoplossType(t)]?.short || '',
+      AVOID_REASONS[t.avoidReason] || '',
+      (t.fakeSignals || []).map(s => FAKE_SIGNALS[s] || s).join(';'),
+      t.fakeDepthPips   ?? '',
+      t.fakeRecoverMin  ?? '',
+      t.reentryEligible === 'yes' ? '入り直し可' : t.reentryEligible === 'no' ? '不可' : '',
+      t.reentryFrom     || '',
       t.fibRetrace      || '',
       t.groupId         || '',
       (t.tags || []).join('|'),
@@ -5174,6 +5579,41 @@
   }
   function statusLabel(s) { return { entry: 'エントリー', through: 'スルー', miss: 'ミス', deposit: '💰 入出金' }[s] || s; }
 
+  // ------------------------------------------------------------
+  // 損切り分類（①やむを得ない / ②回避可能 / ③ダマシ→入り直し可）
+  // ------------------------------------------------------------
+  const STOPLOSS_TYPES = {
+    unavoidable: { label: '🛡️ やむを得ない',      short: 'やむを得ない', color: '#94a3b8' },
+    avoidable:   { label: '🔧 回避可能',           short: '回避可能',     color: '#f59e0b' },
+    fakeout:     { label: '🎣 ダマシ→入り直し可', short: 'ダマシ',       color: '#ec4899' },
+  };
+  const AVOID_REASONS = {
+    early: '早すぎたエントリー',
+    env:   '環境認識ミス',
+    event: '指標・イベント見落とし',
+    rule:  'ルール逸脱',
+    tight: '損切位置が近すぎた',
+    other: 'その他',
+  };
+  const FAKE_SIGNALS = {
+    wick:    'ヒゲのみで抜けた（実体で確定せず）',
+    shallow: '損切ラインを僅かに超えただけ',
+    engulf:  '次足で即包み足・反転した',
+    hunt:    '直近高値/安値の更新直後に戻した',
+    event:   '指標・要人発言・仲値など時間帯要因',
+    counter: '上位足の方向と逆向きの抜けだった',
+    level:   'MA／フィボ水準で反転した',
+    spike:   '一過性のボラ急拡大スパイク',
+  };
+  // 旧 stoplossAvoidable(yes/no) を新3分類に遅延解決する（保存データは書き換えない）
+  function getStoplossType(t) {
+    if (!t) return null;
+    if (t.stoplossType) return t.stoplossType;
+    if (t.stoplossAvoidable === 'yes') return 'avoidable';
+    if (t.stoplossAvoidable === 'no')  return 'unavoidable';
+    return null;
+  }
+
   // Skip reason definitions
   const SKIP_REASONS = {
     m15:       { label: 'M15見送り',     color: '#a78bfa', hint: '15分足だから見送った' },
@@ -5202,10 +5642,10 @@
 
   // ============================================================
   // IMAGE HANDLING (timeframe-slot based)
-  // Slots: m15 / h1 / h4 / d1 = single image each
-  //        others              = unlimited
+  // Slots: m15 / h1 / h4 / d1 / fake = single image each
+  //        others                    = unlimited
+  // IMG_SLOTS 本体は emptyImgs の直前で定義（上流の関数群から参照するため）
   // ============================================================
-  const IMG_SLOTS = ['m15','h1','h4','d1'];
 
   function compressImage(file) {
     return new Promise(resolve => {
@@ -5314,7 +5754,7 @@
       // backward compat: old format was plain array
       return imgs.map((src, i) => ({ slot: 'img' + i, label: '画像' + (i + 1), src }));
     }
-    const SLOT_LABEL = { m15: '15分足', h1: '1時間足', h4: '4時間足', d1: '日足' };
+    const SLOT_LABEL = { m15: '15分足', h1: '1時間足', h4: '4時間足', d1: '日足', fake: '🎣 ダマシ発生' };
     const result = [];
     IMG_SLOTS.forEach(s => { if (imgs[s]) result.push({ slot: s, label: SLOT_LABEL[s], src: imgs[s] }); });
     (imgs.others || []).forEach((src, i) => result.push({ slot: 'others', label: 'その他' + (i + 1), src }));
@@ -5624,22 +6064,16 @@
     const ptMatch  = ptTrades.filter(t => t.proTiming === 'match').length;
     const ptTotal  = ptTrades.length;
 
-    const stoplossAll = entries.filter(t => t.result === 'stoploss');
-    const saTrades    = stoplossAll.filter(t => t.stoplossAvoidable);
-    const saYes       = saTrades.filter(t => t.stoplossAvoidable === 'yes').length;
-    const saTotal     = saTrades.length;
-
+    // 損切りの内訳は renderStoplossStats（🎣 損切り分類 & ダマシ入り直し分析）に統合済み
     const proRatePct = ptTotal > 0 ? Math.round((ptMatch / ptTotal) * 100) : null;
-    const saRatePct  = saTotal > 0 ? Math.round((saYes  / saTotal) * 100) : null;
 
-    const noData = proRatePct === null && saRatePct === null;
-    if (noData) {
+    if (proRatePct === null) {
       el.innerHTML = '<p class="text-slate-400 text-sm text-center py-4">データがありません<br><span class="text-xs text-slate-300">エントリー登録時に各項目を入力してください</span></p>';
       return;
     }
 
-    const proBar = proRatePct !== null ? `
-      <div class="mb-4">
+    el.innerHTML = `
+      <div>
         <div class="flex items-baseline justify-between mb-1">
           <span class="text-xs font-semibold text-slate-500">🎯 プロ同期率</span>
           <span class="text-2xl font-black" style="color:#818cf8">${proRatePct}<span class="text-sm font-bold ml-0.5" style="color:#a5b4fc">%</span></span>
@@ -5648,22 +6082,7 @@
           <div class="h-full rounded-full transition-all" style="width:${proRatePct}%;background:#818cf8"></div>
         </div>
         <div class="text-[10px] text-slate-400 mt-1 text-right">✅ できた ${ptMatch}回 / 全 ${ptTotal}回</div>
-      </div>` : '';
-
-    const saBar = saRatePct !== null ? `
-      <div>
-        <div class="flex items-baseline justify-between mb-1">
-          <span class="text-xs font-semibold text-slate-500">🔍 排除可能損切り率</span>
-          <span class="text-2xl font-black" style="color:#f59e0b">${saRatePct}<span class="text-sm font-bold ml-0.5" style="color:#fcd34d">%</span></span>
-        </div>
-        <div class="w-full h-3 rounded-full overflow-hidden" style="background:#f1f5f9">
-          <div class="h-full rounded-full transition-all" style="width:${saRatePct}%;background:#f59e0b"></div>
-        </div>
-        <div class="text-[10px] text-slate-400 mt-1 text-right">🔧 排除可能 ${saYes}回 / 全損切 ${saTotal}回</div>
-        <div class="text-[10px] mt-1" style="color:#94a3b8">※ 評価済み損切りのみ集計（未評価の損切りは除外）</div>
-      </div>` : '';
-
-    el.innerHTML = proBar + saBar;
+      </div>`;
   }
 
   function renderBeTouchStats(trades) {
@@ -5827,6 +6246,190 @@
       </div>`;
 
     el.innerHTML = header + compareSection + reframe + listSection;
+  }
+
+  // ============================================================
+  // 損切り分類 & ダマシ入り直し分析
+  //   ①やむを得ない / ②回避可能 / ③ダマシ→入り直し可 の内訳と、
+  //   「どんなダマシなら入り直しが有効か」を数値で出すことを目的とする
+  // ============================================================
+  function renderStoplossStats(trades) {
+    const el = document.getElementById('stoploss-stats');
+    if (!el) return;
+
+    const stoplossTrades = trades.filter(t => t.status === 'entry' && t.result === 'stoploss');
+    const classified = stoplossTrades.filter(t => getStoplossType(t));
+
+    if (classified.length === 0) {
+      el.innerHTML = '<p class="text-slate-400 text-sm text-center py-4">データがありません<br><span class="text-xs text-slate-300">損切りトレードの登録時に「🔍 この損切りの種類」を選択してください</span></p>';
+      return;
+    }
+
+    // 入り直しは期間フィルタ外に登録されている可能性があるため全件から引く
+    const allTrades = dbLoad();
+    const reentryByOrigin = {};
+    allTrades.forEach(t => { if (t.reentryFrom) reentryByOrigin[t.reentryFrom] = t; });
+
+    const yen = n => `${n > 0 ? '+' : ''}${Math.round(n).toLocaleString()}円`;
+
+    // ── 1. 3分類の内訳 ────────────────────────────────
+    const typeRows = Object.entries(STOPLOSS_TYPES).map(([key, def]) => {
+      const list = classified.filter(t => getStoplossType(t) === key);
+      const pct  = Math.round(list.length / classified.length * 100);
+      const loss = list.reduce((s, t) => s + (t.pnl || 0), 0);
+      return `
+        <div class="mb-2">
+          <div class="flex items-baseline justify-between mb-1">
+            <span class="text-xs font-semibold" style="color:${def.color}">${def.label}</span>
+            <span class="text-xs font-bold text-slate-500">${list.length}回 <span class="text-[10px] font-normal">(${pct}%)</span> · <span style="color:#ef4444">${yen(loss)}</span></span>
+          </div>
+          <div class="w-full h-2.5 rounded-full overflow-hidden" style="background:#f1f5f9">
+            <div class="h-full rounded-full transition-all" style="width:${pct}%;background:${def.color}"></div>
+          </div>
+        </div>`;
+    }).join('');
+    const breakdown = `
+      <div class="mb-4">
+        <div class="text-xs font-semibold text-slate-500 mb-2">◆ 損切りの内訳（全 ${classified.length}回）</div>
+        ${typeRows}
+        ${stoplossTrades.length > classified.length
+          ? `<div class="text-[10px] mt-1" style="color:#94a3b8">※ 未分類の損切り ${stoplossTrades.length - classified.length}回 は集計から除外</div>` : ''}
+      </div>`;
+
+    // ── 2. ② 回避理由ランキング（損失額の大きい順＝改善優先度） ──
+    const avoidList = classified.filter(t => getStoplossType(t) === 'avoidable' && t.avoidReason);
+    let avoidSection = '';
+    if (avoidList.length > 0) {
+      const agg = {};
+      avoidList.forEach(t => {
+        const a = agg[t.avoidReason] || (agg[t.avoidReason] = { count: 0, loss: 0 });
+        a.count++; a.loss += (t.pnl || 0);
+      });
+      const ranked = Object.entries(agg).sort((a, b) => a[1].loss - b[1].loss);
+      const maxLoss = Math.abs(ranked[0][1].loss) || 1;
+      avoidSection = `
+        <div class="pt-3 mt-3" style="border-top:1px solid #f1f5f9">
+          <div class="text-xs font-semibold text-slate-500 mb-2">◆ 回避可能だった理由（損失額の大きい順＝改善の優先順位）</div>
+          ${ranked.map(([key, a]) => `
+            <div class="mb-2">
+              <div class="flex items-baseline justify-between mb-1">
+                <span class="text-[11px] font-semibold text-slate-600">${AVOID_REASONS[key] || key}</span>
+                <span class="text-[11px] font-bold" style="color:#ef4444">${yen(a.loss)} <span class="text-slate-400 font-normal">/ ${a.count}回</span></span>
+              </div>
+              <div class="w-full h-2 rounded-full overflow-hidden" style="background:#f1f5f9">
+                <div class="h-full rounded-full" style="width:${Math.round(Math.abs(a.loss) / maxLoss * 100)}%;background:#f59e0b"></div>
+              </div>
+            </div>`).join('')}
+        </div>`;
+    }
+
+    // ── 3. ③ ダマシ分析 ──────────────────────────────
+    const fk = classified.filter(t => getStoplossType(t) === 'fakeout');
+    let fakeSection = '';
+    if (fk.length > 0) {
+      const eligible = fk.filter(t => t.reentryEligible === 'yes');
+      const done     = eligible.filter(t => reentryByOrigin[t.id]);
+      const reTrades = done.map(t => reentryByOrigin[t.id]);
+      const reSeg    = computeSegStats(reTrades);
+      const netRecover = done.reduce((s, t) => s + (t.pnl || 0) + (reentryByOrigin[t.id].pnl || 0), 0);
+      const execPct  = eligible.length > 0 ? Math.round(done.length / eligible.length * 100) : null;
+
+      // 特徴ランキング：出現回数と、その特徴を含むダマシの入り直し勝率
+      const sigRows = Object.entries(FAKE_SIGNALS).map(([key, label]) => {
+        const withSig = fk.filter(t => (t.fakeSignals || []).includes(key));
+        if (withSig.length === 0) return null;
+        const res = withSig.map(t => reentryByOrigin[t.id]).filter(Boolean);
+        const w = res.filter(r => r.pnl > 0).length;
+        const l = res.filter(r => r.pnl < 0).length;
+        const wr = (w + l) > 0 ? Math.round(w / (w + l) * 100) : null;
+        return { key, label, count: withSig.length, wr, decided: w + l };
+      }).filter(Boolean).sort((a, b) => b.count - a.count);
+
+      const maxCount = sigRows.length ? sigRows[0].count : 1;
+      const sigHtml = sigRows.length ? sigRows.map(s => `
+        <div class="mb-2">
+          <div class="flex items-baseline justify-between mb-1 gap-2">
+            <span class="text-[11px] font-semibold text-slate-600 min-w-0 flex-1">${s.label}</span>
+            <span class="text-[11px] font-bold flex-shrink-0" style="color:#ec4899">${s.count}回
+              <span class="${s.wr === null ? 'text-slate-300' : ''}" style="${s.wr === null ? '' : 'color:#10b981'}">
+                · 入り直し勝率 ${s.wr === null ? '—' : s.wr + '%'}</span></span>
+          </div>
+          <div class="w-full h-2 rounded-full overflow-hidden" style="background:#f1f5f9">
+            <div class="h-full rounded-full" style="width:${Math.round(s.count / maxCount * 100)}%;background:#ec4899"></div>
+          </div>
+        </div>`).join('')
+        : '<p class="text-[11px] text-slate-400">特徴が未入力です</p>';
+
+      // 閾値分析：pips / 復帰時間のバケット別 入り直し勝率
+      const bucketize = (list, field, buckets) => buckets.map(b => {
+        const inB = list.filter(t => t[field] != null && t[field] > b.min && t[field] <= b.max);
+        const res = inB.map(t => reentryByOrigin[t.id]).filter(Boolean);
+        const w = res.filter(r => r.pnl > 0).length;
+        const l = res.filter(r => r.pnl < 0).length;
+        return { label: b.label, count: inB.length, wr: (w + l) > 0 ? Math.round(w / (w + l) * 100) : null };
+      }).filter(b => b.count > 0);
+
+      const pipsBuckets = bucketize(fk, 'fakeDepthPips', [
+        { label: '〜3pips',  min: -Infinity, max: 3 },
+        { label: '3〜5pips', min: 3,  max: 5 },
+        { label: '5〜10pips',min: 5,  max: 10 },
+        { label: '10pips〜', min: 10, max: Infinity },
+      ]);
+      const minBuckets = bucketize(fk, 'fakeRecoverMin', [
+        { label: '〜15分',  min: -Infinity, max: 15 },
+        { label: '15〜30分', min: 15, max: 30 },
+        { label: '30〜60分', min: 30, max: 60 },
+        { label: '60分〜',   min: 60, max: Infinity },
+      ]);
+      const bucketHtml = (title, rows) => rows.length ? `
+        <div class="mb-3">
+          <div class="text-[11px] font-semibold text-slate-500 mb-1">${title}</div>
+          ${rows.map(r => `
+            <div class="flex items-baseline justify-between text-[11px] py-0.5">
+              <span class="text-slate-600">${r.label} <span class="text-slate-400">(${r.count}回)</span></span>
+              <span class="font-bold" style="color:${r.wr === null ? '#cbd5e1' : '#10b981'}">${r.wr === null ? '—' : r.wr + '%'}</span>
+            </div>`).join('')}
+        </div>` : '';
+
+      fakeSection = `
+        <div class="pt-3 mt-3" style="border-top:1px solid #f1f5f9">
+          <div class="text-xs font-semibold text-slate-500 mb-2">◆ ダマシの共通点（出現回数順）</div>
+          ${sigHtml}
+        </div>
+        <div class="pt-3 mt-3" style="border-top:1px solid #f1f5f9">
+          <div class="text-xs font-semibold text-slate-500 mb-2">◆ 入り直し成績</div>
+          <div class="grid grid-cols-2 gap-2 mb-3">
+            <div class="rounded-xl p-2.5" style="background:#fdf2f8">
+              <div class="text-[10px] font-semibold" style="color:#be185d">入り直し実行率</div>
+              <div class="text-xl font-black" style="color:#ec4899">${execPct === null ? '—' : execPct + '%'}</div>
+              <div class="text-[10px] text-slate-400">${done.length}回 / 可 ${eligible.length}回</div>
+            </div>
+            <div class="rounded-xl p-2.5" style="background:#f0fdf4">
+              <div class="text-[10px] font-semibold" style="color:#15803d">入り直し勝率</div>
+              <div class="text-xl font-black" style="color:#10b981">${reSeg.winrate === null ? '—' : reSeg.winrate + '%'}</div>
+              <div class="text-[10px] text-slate-400">${reSeg.wins}勝 ${reSeg.losses}敗${reSeg.breakevens ? ` 建値${reSeg.breakevens}` : ''}</div>
+            </div>
+          </div>
+          <div class="flex items-baseline justify-between text-[11px] py-1">
+            <span class="text-slate-500">入り直しの平均損益</span>
+            <span class="font-bold" style="color:${reSeg.avgPnl >= 0 ? '#10b981' : '#ef4444'}">${done.length ? yen(reSeg.avgPnl) : '—'}</span>
+          </div>
+          <div class="flex items-baseline justify-between text-[11px] py-1">
+            <span class="text-slate-500 font-semibold">ネット回収額 <span class="font-normal text-slate-400">(元の損切り + 入り直し)</span></span>
+            <span class="font-black text-sm" style="color:${netRecover >= 0 ? '#10b981' : '#ef4444'}">${done.length ? yen(netRecover) : '—'}</span>
+          </div>
+          <div class="text-[10px] mt-1" style="color:#94a3b8">※ プラスなら、ダマシからの入り直しが損切り分を取り戻せている</div>
+        </div>
+        <div class="pt-3 mt-3" style="border-top:1px solid #f1f5f9">
+          <div class="text-xs font-semibold text-slate-500 mb-2">◆ 閾値別の入り直し勝率</div>
+          ${bucketHtml('損切ライン超過 (pips)', pipsBuckets)}
+          ${bucketHtml('損切ライン内へ戻るまでの時間', minBuckets)}
+          ${(pipsBuckets.length === 0 && minBuckets.length === 0)
+            ? '<p class="text-[11px] text-slate-400">pips・復帰時間が未入力です</p>' : ''}
+        </div>`;
+    }
+
+    el.innerHTML = breakdown + avoidSection + fakeSection;
   }
 
   // 戻りエントリー（戻しフィボ）分析：戻りエントリー vs 通常逆指値・フィボレベル別

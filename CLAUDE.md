@@ -52,6 +52,15 @@
 - ステータス3タイル + 比率バー + エントリー結果タイル
 - グループ別分類（メイン通貨/サブ通貨/時間足）は削除済み（スルー理由別と重複のため）
 
+### ★ 損切り分類 & ダマシ入り直し（v52）
+- `getStoplossType(t)` — 旧 `stoplossAvoidable`(yes/no) を新3分類に**読み取り時に**解決。統計・履歴カード・CSV は必ずこれ経由（保存データは書き換えない方針）
+- `collectStoplossFields(p, status, result)` — 保存時に分類に合致しない項目を null/[] に落とす共通ガード。handleRegister / saveEdit 両方から使用
+- `updateStoplossBlocks(p, showParent)` — 親（entry かつ損切）と子（②回避理由 / ③ダマシ詳細）の出し分け。非表示時は `clearFakeInputs` で値も画像も破棄
+- `toggleMulti` / `setMultiValues` / `getMultiValues` — 複数選択チェックリスト用（hidden にカンマ区切り）。`selectToggle` は単一選択専用なので混同しないこと
+- `findReentryOf(id)` / `_reentryMap` — 元トレード→入り直しの対応。**キャッシュは `saveTradesLocal` で無効化**しているので、localStorage を直接書き換える新コードを足す場合は無効化を忘れないこと
+- `renderStoplossStats(trades)` — 入り直しは期間フィルタ外にあり得るため `dbLoad()` 全件から引く（ダマシ本体は期間フィルタに従う）
+- **画像スロット `fake` を追加済み**。スロットを増減するときは `IMG_SLOTS` だけを触れば全経路（アップロード・判定・プレビュー・ビューア・履歴サムネイル）が追従する
+
 ### ★ 統計（renderStats）
 - **レイアウト**: 左=エントリー/入金計/出金計積み上げ、右=総資金（大）
 - 入金/出金を分割表示（pnl > 0 vs < 0）
@@ -168,9 +177,7 @@
 
 ## 📋 廃止済みの機能
 
-- **Suabase同期** ✅ 廃止 2026-05-19
-  - 原因：RLS設定とクラウド管理の複雑性
-  - 方針転換：ローカルストレージオンリーで単純化
+廃止済み機能・実装の履歴は [archived_deprecated_features.md](./memory/archived_deprecated_features.md) に移行。
 
 ---
 
@@ -783,6 +790,61 @@ for (let m = 1; m <= months; m++) {
 
 **最終更新**: 2026-08-16 — v50 デプロイ・v51 丸め誤差バグ修正・Firebase Hosting デプロイ完了 (sw v51)
 
+## 🔧 2026-08-26 セッション：損切り3分類 & ダマシ入り直し分析（v52）
+
+**背景**
+- 損切りの評価が `stoplossAvoidable`（yes/no の2択）しかなく、「ダマシ発生→入り直し可能」という最も価値のあるケースが記録も集計もできなかった
+- 目的：**どんなダマシなら入り直しが有効か**を、感覚ではなく数値で再現できるようにする
+
+**データモデル（entry かつ result=stoploss のときのみ意味を持つ）**
+```js
+stoplossType:   'unavoidable' | 'avoidable' | 'fakeout' | null  // ①②③
+avoidReason:    'early'|'env'|'event'|'rule'|'tight'|'other'    // ② のみ
+fakeSignals:    string[]      // ③ 定型チェックリスト8項目のキー配列
+fakeNote:       string        // ③ 自由記述
+fakeDepthPips:  number | null // ③ 損切ラインを超えた pips
+fakeRecoverMin: number | null // ③ 損切ライン内に戻るまでの分
+reentryEligible:'yes'|'no'    // ③ 入り直し可と判断したか
+reentryFrom:    tradeId|null  // このトレード自体が入り直しの場合の元トレードID
+images.fake:    string|null   // ③ ダマシ発生チャート（新スロット）
+```
+
+**実装内容**
+- [x] **画像スロット `fake` 追加＋配管の一元化** ✅ (v52)
+  - `IMG_SLOTS` を `['m15','h1','h4','d1','fake']` にし、`emptyImgs` の直前へ移動
+  - スロット名をハードコードしていた `uploadTradeImages` / `hasAnyImage` / `hasBase64Images` / `emptyImgs` / `stripImages` / `cloudPull` の判定を全て `IMG_SLOTS` ベースに統一
+  - `cloneImgs(store)` を新設し、`handleRegister` / `saveEdit` / `openEdit` の images リテラルを置換
+  - ⚠️ **これを怠るとダマシ画像だけのトレードが Firebase アップロードをすり抜け、Base64 のまま localStorage を圧迫する**（v42 の容量超過と同じ事故）
+- [x] 複数選択トグル `toggleMulti` / `setMultiValues` / `getMultiValues` / `paintMulti` 新設（既存 `selectToggle` は単一選択専用のため）✅
+- [x] 定数 `STOPLOSS_TYPES` / `AVOID_REASONS` / `FAKE_SIGNALS`（8項目）✅
+- [x] **旧データは書き換えずに遅延解決** — `getStoplossType(t)` が `stoplossAvoidable: yes→avoidable / no→unavoidable` を読み取り時に解決 ✅
+  - 全件 `dbSave()` するとクラウド全体の push が走り同期事故のリスクがあるため、あえて移行しない設計
+- [x] 登録フォーム／編集モーダルに入れ子3ブロック（分類 → ②回避理由 / ③ダマシ詳細）✅
+  - `updateStoplossBlocks(p, showParent)` で出し分け、非表示時は `clearFakeInputs` で値・画像も破棄
+- [x] 入り直しフロー（1回制限）✅
+  - 履歴カードの「🔁 入り直しを記録」→ 登録タブへ遷移＋銘柄/時間足/手法プリフィル＋バナー表示
+  - 登録済みなら「✅ 入り直し済み（+90,000円）」に変わりボタンが消える＝1回制限の実体
+  - `_reentryMap` キャッシュ（`saveTradesLocal` で無効化）でカード毎の `dbLoad()` を回避
+- [x] 統計「🎣 損切り分類 & ダマシ入り直し分析」新設（`renderStoplossStats`）✅
+  1. 3分類の内訳（件数・比率・損失額）
+  2. ②回避理由ランキング（損失額の大きい順＝改善の優先順位）
+  3. **③ダマシ特徴ランキング（本機能の核）** — 各特徴の出現回数と、その特徴を含むダマシの入り直し勝率
+  4. 入り直し成績（実行率／勝率＝v45の建値除外ルール／平均損益／**ネット回収額**）
+  5. **閾値別の入り直し勝率** — pips（〜3/3〜5/5〜10/10〜）と復帰時間（〜15/15〜30/30〜60/60〜分）
+- [x] `renderEntryQualityStats` から「🔍 排除可能損切り率」バーを削除（新セクションに統合）✅
+- [x] 履歴カード：分類バッジ・②理由併記・③特徴チップ・`4pips / 25分`・🔁入り直しバッジ ✅
+- [x] CSV：`損切排除可能` → `損切分類` に置換＋`回避理由/ダマシ特徴/ダマシ深さ(pips)/復帰(分)/入り直し可否/入り直し元ID` 追加 ✅
+- [x] Service Worker v51 → v52 ✅
+
+**テスト結果（Playwright・全58項目 PASS・ページエラー0）**
+- 機能テスト 47項目：表示制御／③フル記録の保存／履歴バッジ／入り直し1回制限／統計5種／旧データ互換／編集モーダル復元／CSV
+- 画像配管テスト 11項目：`IMG_SLOTS` に fake／`hasAnyImage`・`hasBase64Images` がダマシのみを検出／`trades/<id>/fake.jpg` へアップロード／保存値が `firebasestorage.googleapis.com` URL（Base64 ではない）／履歴サムネイル＋ラベル
+- ⚠️ テスト時の注意：起動時 `cloudPull` が実データを引き込むため、Supabase を `page.route` で遮断しないと集計値が汚染される（CDN の Tailwind/Chart.js は通す必要あり）
+
+**デプロイ**: 未実施（実機確認待ち）
+
+**最終更新**: 2026-08-26 — 損切り3分類・ダマシ入り直し分析実装完了・Playwright 58項目 PASS (sw v52)
+
 ---
 
 ## 📋 次セッション優先事項（2026-08-16 現在）
@@ -815,8 +877,8 @@ for (let m = 1; m <= months; m++) {
 
 ## 💾 リソース＆リンク
 
-**コード**: [index.html](index.html) (v51・確率ベース資金シミュ修正版) / [sw.js](sw.js) (v51)
+**コード**: [index.html](index.html) (v52・損切り3分類＆ダマシ入り直し分析) / [sw.js](sw.js) (v52)
 **ドキュメント**: [CLAUDE.md](CLAUDE.md) / [MEMORY.md](MEMORY.md)
 **リモート**: https://github.com/jiangchengban-art/fx-trade-tracker
-**ライブ**: https://fx-trade-tracker-de055.web.app (v51・最新デプロイ)
-**セッション記録**: `memory/archived_session_2026_08_16_psim_bugfix.md`
+**ライブ**: https://fx-trade-tracker-de055.web.app (v52・2026-08-27 デプロイ完了)
+**セッション記録**: `memory/archived_session_2026_08_26_stoploss_classification.md`
