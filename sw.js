@@ -1,5 +1,5 @@
 // FX Trade Tracker - Service Worker
-const CACHE_NAME = 'fx-trader-v52';
+const CACHE_NAME = 'fx-trader-v53';
 const STATIC_ASSETS = [
   './index.html',
   './manifest.json',
