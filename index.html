@@ -2385,6 +2385,17 @@
     return reentryMap()[tradeId] || null;
   }
 
+  // 元トレードの決済時刻→入り直しの新規エントリー時刻までの経過分数
+  function computeReentryElapsedMin(originId, newEntryDatetime) {
+    if (!originId || !newEntryDatetime) return null;
+    const src = dbLoad().find(t => t.id === originId);
+    if (!src) return null;
+    const exitAt = src.datetimeExit || src.datetimeEntry || src.datetime;
+    if (!exitAt) return null;
+    const mins = (new Date(newEntryDatetime) - new Date(exitAt)) / 60000;
+    return Number.isFinite(mins) ? Math.round(mins) : null;
+  }
+
   function clearReentryContext() {
     _pendingReentryFrom = null;
     document.getElementById('f-reentry-banner')?.classList.add('hidden');
@@ -2646,6 +2657,7 @@
         fibRetrace: null,
         groupId: null,
         reentryFrom: null,
+        reentryElapsedMin: null,
         ...collectStoplossFields('f', status, ''),
         createdAt: new Date().toISOString(),
       };
@@ -2679,6 +2691,7 @@
         fibRetrace: status === 'entry' ? (document.getElementById('f-fibretrace').value || null) : null,
         groupId: resolveGroupId('f', status),
         reentryFrom: _pendingReentryFrom || null,
+        reentryElapsedMin: computeReentryElapsedMin(_pendingReentryFrom, datetimeEntry),
         ...collectStoplossFields('f', status, result),
         createdAt: new Date().toISOString(),
       };
@@ -2964,12 +2977,12 @@
       if (t.reentryEligible === 'yes' && !selectMode) {
         const re = findReentryOf(t.id);
         stoplossHtml += re
-          ? `<div class="text-[10px] mt-1" style="color:#10b981;font-weight:600">✅ 入り直し済み（${re.pnl > 0 ? '+' : ''}${(re.pnl || 0).toLocaleString()}円）</div>`
+          ? `<div class="text-[10px] mt-1" style="color:#10b981;font-weight:600">✅ 入り直し済み（${re.pnl > 0 ? '+' : ''}${(re.pnl || 0).toLocaleString()}円${re.reentryElapsedMin != null ? ` / ${re.reentryElapsedMin}分後` : ''}）</div>`
           : `<div class="mt-1"><button onclick="event.stopPropagation();startReentry('${t.id}')" class="text-[10px] font-semibold px-2 py-1 rounded-lg" style="background:#fce7f3;color:#be185d;border:1px solid #f9a8d4">🔁 入り直しを記録</button></div>`;
       }
     }
     const reentryBadge = t.reentryFrom
-      ? `<div class="text-[10px] mt-0.5"><span style="color:#818cf8;font-weight:600">🔁 ダマシからの入り直し</span></div>`
+      ? `<div class="text-[10px] mt-0.5"><span style="color:#818cf8;font-weight:600">🔁 ダマシからの入り直し${t.reentryElapsedMin != null ? `（${t.reentryElapsedMin}分後）` : ''}</span></div>`
       : '';
 
     return `<div class="bg-white rounded-2xl p-3.5 shadow-sm mb-1 ${isSelected ? 'ring-2 ring-red-400' : ''}" ${selectMode ? `onclick="toggleTradeSelect('${t.id}')"` : ''}>
@@ -5495,7 +5508,7 @@
   // ============================================================
   function exportCSV() {
     const trades = dbLoad();
-    const headers = ['日時','エグジット日時','ステータス','手法','メイン通貨','サブ通貨','時間足','結果','損益(円)','見送り理由','建値タッチ','MAシェイプ','MA収束期間(h)','プロ同期','損切分類','回避理由','ダマシ特徴','ダマシ深さ(pips)','復帰(分)','入り直し可否','入り直し元ID','フィボ戻し(%)','グループID','タグ','メモ'];
+    const headers = ['日時','エグジット日時','ステータス','手法','メイン通貨','サブ通貨','時間足','結果','損益(円)','見送り理由','建値タッチ','MAシェイプ','MA収束期間(h)','プロ同期','損切分類','回避理由','ダマシ特徴','ダマシ深さ(pips)','復帰(分)','入り直し可否','入り直し元ID','再エントリーまで(分)','フィボ戻し(%)','グループID','タグ','メモ'];
     const methodLabel = { '1':'乖離埋め', '2':'3波狙い', '3':'その他' };
     const rows = trades.map(t => [
       t.datetime        || '',
@@ -5519,6 +5532,7 @@
       t.fakeRecoverMin  ?? '',
       t.reentryEligible === 'yes' ? '入り直し可' : t.reentryEligible === 'no' ? '不可' : '',
       t.reentryFrom     || '',
+      t.reentryElapsedMin ?? '',
       t.fibRetrace      || '',
       t.groupId         || '',
       (t.tags || []).join('|'),
@@ -6423,6 +6437,14 @@
           <div class="flex items-baseline justify-between text-[11px] py-1">
             <span class="text-slate-500 font-semibold">ネット回収額 <span class="font-normal text-slate-400">(元の損切り + 入り直し)</span></span>
             <span class="font-black text-sm" style="color:${netRecover >= 0 ? '#10b981' : '#ef4444'}">${done.length ? yen(netRecover) : '—'}</span>
+          </div>
+          <div class="flex items-baseline justify-between text-[11px] py-1">
+            <span class="text-slate-500">損切り→再エントリーの平均時間</span>
+            <span class="font-bold text-slate-600">${(() => {
+              const mins = reTrades.map(r => r.reentryElapsedMin).filter(m => m != null);
+              if (!mins.length) return '—';
+              return `${Math.round(mins.reduce((s, m) => s + m, 0) / mins.length)}分`;
+            })()}</span>
           </div>
           <div class="text-[10px] mt-1" style="color:#94a3b8">※ プラスなら、ダマシからの入り直しが損切り分を取り戻せている</div>
         </div>
