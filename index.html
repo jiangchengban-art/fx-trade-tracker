@@ -630,9 +630,16 @@
             <!-- ③ ダマシ詳細 -->
             <div id="f-fake-block" class="hidden mt-3 pl-3 border-l-4 space-y-3" style="border-color:#ec4899">
               <div>
-                <label class="block text-xs font-semibold uppercase tracking-wide mb-2" style="color:#ec4899">🎣 ダマシの特徴 <span class="font-normal normal-case tracking-normal" style="color:#94a3b8">当てはまるものすべて</span></label>
-                <div id="f-fakesignals-btns" class="grid grid-cols-1 gap-1.5"></div>
-                <input type="hidden" id="f-fakesignals" value="">
+                <label class="block text-xs font-semibold uppercase tracking-wide mb-2" style="color:#ec4899">🔢 フィボ38.2〜50%で入り直せる条件だったか</label>
+                <div class="grid grid-cols-2 gap-2">
+                  <button type="button" data-group="fakefibrule" data-prefix="f" data-value="yes"
+                    onclick="selectToggle('fakefibrule','yes','f')"
+                    class="toggle-btn py-2.5 rounded-xl text-xs font-semibold border-2 border-slate-200 text-slate-500 transition-all active:scale-95">✅ 条件通りだった</button>
+                  <button type="button" data-group="fakefibrule" data-prefix="f" data-value="no"
+                    onclick="selectToggle('fakefibrule','no','f')"
+                    class="toggle-btn py-2.5 rounded-xl text-xs font-semibold border-2 border-slate-200 text-slate-500 transition-all active:scale-95">❌ 条件外だった</button>
+                </div>
+                <input type="hidden" id="f-fakefibrule" value="">
               </div>
               <div class="grid grid-cols-2 gap-2">
                 <div>
@@ -650,6 +657,14 @@
                       class="w-full border border-slate-200 rounded-xl px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-pink-400 select-text">
                     <span class="text-xs text-slate-400 flex-shrink-0">分</span>
                   </div>
+                </div>
+              </div>
+              <div>
+                <label class="block text-xs font-semibold mb-1" style="color:#94a3b8">再エントリーまでの時間（手入力）</label>
+                <div class="flex items-center gap-1">
+                  <input type="number" id="f-fake-reentry-min" placeholder="例: 45" min="0" step="1"
+                    class="w-full border border-slate-200 rounded-xl px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-pink-400 select-text">
+                  <span class="text-xs text-slate-400 flex-shrink-0">分</span>
                 </div>
               </div>
               <div id="f-slot-fake" class="img-slot" data-prefix="f" data-slot="fake">
@@ -2086,9 +2101,6 @@
     localStorage.removeItem('fx_sb_config');
     localStorage.removeItem('fx_sb_last_sync');
 
-    // ダマシ特徴チェックリストを FAKE_SIGNALS から生成（登録フォーム用）
-    buildFakeSignalButtons('f');
-
     // Header date
     const now = new Date();
     document.getElementById('today-date').textContent =
@@ -2264,10 +2276,12 @@
       '50.0': 'border-sky-500 bg-sky-50 text-sky-700',
       '61.8': 'border-blue-500 bg-blue-50 text-blue-700',
     },
+    fakefibrule: {
+      yes: 'border-emerald-500 bg-emerald-50 text-emerald-700',
+      no:  'border-red-500 bg-red-50 text-red-700',
+    },
   };
   const INACTIVE_STYLE = 'border-slate-200 text-slate-500';
-  // 複数選択チェックリスト（fakesignals など）の選択中スタイル
-  const MULTI_ACTIVE_STYLE = 'border-pink-500 bg-pink-50 text-pink-700';
 
   // トグルグループの選択値と見た目をリセットする共通ヘルパー
   function clearToggleGroup(p, group) {
@@ -2276,38 +2290,6 @@
     document.querySelectorAll(`[data-group="${group}"][data-prefix="${p}"]`).forEach(b => {
       b.className = 'toggle-btn py-2.5 rounded-xl text-xs font-semibold border-2 transition-all active:scale-95 ' + INACTIVE_STYLE;
     });
-  }
-
-  // ------------------------------------------------------------
-  // 複数選択トグル（hidden input にカンマ区切りで保持）
-  // selectToggle が単一選択専用なのに対し、こちらは複数チェック用
-  // ------------------------------------------------------------
-  const MULTI_BASE_CLASS = 'toggle-btn py-2 px-2 rounded-xl text-[11px] font-semibold border-2 text-left transition-all active:scale-95';
-
-  function getMultiValues(group, prefix) {
-    const hidden = document.getElementById(prefix + '-' + group);
-    if (!hidden || !hidden.value) return [];
-    return hidden.value.split(',').filter(Boolean);
-  }
-
-  function paintMulti(group, prefix, values) {
-    document.querySelectorAll(`[data-group="${group}"][data-prefix="${prefix}"]`).forEach(btn => {
-      const active = values.includes(btn.dataset.value);
-      btn.className = MULTI_BASE_CLASS + ' ' + (active ? MULTI_ACTIVE_STYLE : INACTIVE_STYLE);
-    });
-  }
-
-  function setMultiValues(group, values, prefix) {
-    const arr = Array.isArray(values) ? values.filter(Boolean) : [];
-    const hidden = document.getElementById(prefix + '-' + group);
-    if (hidden) hidden.value = arr.join(',');
-    paintMulti(group, prefix, arr);
-  }
-
-  function toggleMulti(group, value, prefix) {
-    const cur = getMultiValues(group, prefix);
-    const next = cur.includes(value) ? cur.filter(v => v !== value) : [...cur, value];
-    setMultiValues(group, next, prefix);
   }
 
   // ============================================================
@@ -2435,11 +2417,13 @@
   // 非表示になった項目は値も必ずクリアする（他分類の値が混入するのを防ぐ）
   // ------------------------------------------------------------
   function clearFakeInputs(p) {
-    setMultiValues('fakesignals', [], p);
+    clearToggleGroup(p, 'fakefibrule');
     const depth = document.getElementById(p + '-fake-depth');
     if (depth) depth.value = '';
     const rec = document.getElementById(p + '-fake-recover');
     if (rec) rec.value = '';
+    const reMin = document.getElementById(p + '-fake-reentry-min');
+    if (reMin) reMin.value = '';
     const note = document.getElementById(p + '-fakenote');
     if (note) note.value = '';
     const chk = document.getElementById(p + '-reentry-eligible');
@@ -2477,7 +2461,8 @@
   function collectStoplossFields(p, status, result) {
     const empty = {
       stoplossType: null, avoidReason: null,
-      fakeSignals: [], fakeNote: '', fakeDepthPips: null, fakeRecoverMin: null,
+      fakeNote: '', fakeDepthPips: null, fakeRecoverMin: null,
+      fakeFibRule: null, fakeReentryMin: null,
       reentryEligible: null,
     };
     if (status !== 'entry' || result !== 'stoploss') return empty;
@@ -2488,26 +2473,17 @@
       out.avoidReason = document.getElementById(p + '-avoidreason')?.value || null;
     }
     if (type === 'fakeout') {
-      out.fakeSignals    = getMultiValues('fakesignals', p);
+      out.fakeFibRule    = document.getElementById(p + '-fakefibrule')?.value || null;
       out.fakeNote       = document.getElementById(p + '-fakenote')?.value.trim() || '';
       out.fakeDepthPips  = parseFloat(document.getElementById(p + '-fake-depth')?.value) ;
       out.fakeRecoverMin = parseFloat(document.getElementById(p + '-fake-recover')?.value);
+      out.fakeReentryMin = parseFloat(document.getElementById(p + '-fake-reentry-min')?.value);
       if (!isFinite(out.fakeDepthPips))  out.fakeDepthPips  = null;
       if (!isFinite(out.fakeRecoverMin)) out.fakeRecoverMin = null;
+      if (!isFinite(out.fakeReentryMin)) out.fakeReentryMin = null;
       out.reentryEligible = document.getElementById(p + '-reentry-eligible')?.checked ? 'yes' : 'no';
     }
     return out;
-  }
-
-  // ダマシ特徴チェックリストのボタン群を FAKE_SIGNALS から組み立てる
-  function buildFakeSignalButtons(p) {
-    const wrap = document.getElementById(p + '-fakesignals-btns');
-    if (!wrap) return;
-    wrap.innerHTML = Object.entries(FAKE_SIGNALS).map(([key, label]) =>
-      `<button type="button" data-group="fakesignals" data-prefix="${p}" data-value="${key}"
-        onclick="toggleMulti('fakesignals','${key}','${p}')"
-        class="${MULTI_BASE_CLASS} ${INACTIVE_STYLE}">${label}</button>`
-    ).join('');
   }
 
   // プロ同期（entry のみ）/ 損切り分類（entry かつ 損切のみ）ブロックの表示制御
@@ -2546,7 +2522,7 @@
       const active = btn.dataset.value === value;
       btn.className = btn.className
         .replace(/border-\S+|bg-\S+|text-\S+/g, '').trim();
-      const isSmall = ['result','skipreason','breakeventouch','mashape','protiming','fibretrace','stoplosstype','avoidreason'].includes(group);
+      const isSmall = ['result','skipreason','breakeventouch','mashape','protiming','fibretrace','stoplosstype','avoidreason','fakefibrule'].includes(group);
       const base = `toggle-btn py-2.5 rounded-xl ${isSmall ? 'text-xs' : 'text-sm'} font-semibold border-2 transition-all active:scale-95`;
       btn.className = base + ' ' + (active ? TOGGLE_STYLES[group][value] : INACTIVE_STYLE);
     });
@@ -2733,7 +2709,7 @@
     fTags = [];
     renderTagChips('f');
     // 条件表示ブロックを初期状態（非表示・未選択）に戻す
-    ['skipreason','breakeventouch','mashape','protiming','fibretrace','stoplosstype','avoidreason'].forEach(g => clearToggleGroup('f', g));
+    ['skipreason','breakeventouch','mashape','protiming','fibretrace','stoplosstype','avoidreason','fakefibrule'].forEach(g => clearToggleGroup('f', g));
     document.getElementById('f-skip-block')?.classList.add('hidden');
     document.getElementById('f-protiming-block')?.classList.add('hidden');
     document.getElementById('f-fibretrace-block')?.classList.add('hidden');
@@ -2963,14 +2939,13 @@
       stoplossHtml += '</div>';
     }
     if (slType === 'fakeout') {
-      const sigs = (t.fakeSignals || []).filter(s => FAKE_SIGNALS[s]);
-      if (sigs.length) {
-        stoplossHtml += `<div class="flex gap-1 flex-wrap mt-1">${sigs.map(s =>
-          `<span class="text-[10px] px-1.5 py-0.5 rounded-full" style="background:#fce7f3;color:#be185d">${FAKE_SIGNALS[s]}</span>`).join('')}</div>`;
+      if (t.fakeFibRule) {
+        stoplossHtml += `<div class="text-[10px] mt-0.5" style="color:${t.fakeFibRule === 'yes' ? '#10b981' : '#ef4444'};font-weight:600">🔢 フィボ38〜50%: ${t.fakeFibRule === 'yes' ? '条件通り' : '条件外'}</div>`;
       }
       const metrics = [];
       if (t.fakeDepthPips  != null) metrics.push(`超過 ${t.fakeDepthPips}pips`);
       if (t.fakeRecoverMin != null) metrics.push(`${t.fakeRecoverMin}分で復帰`);
+      if (t.fakeReentryMin != null) metrics.push(`再エントリーまで${t.fakeReentryMin}分`);
       if (metrics.length) {
         stoplossHtml += `<div class="text-[10px] mt-0.5" style="color:#ec4899;font-weight:600">🎣 ${metrics.join(' / ')}</div>`;
       }
@@ -3217,11 +3192,11 @@
         ${label}
       </button>`
     ).join('');
-    const eFakeSignals = t.fakeSignals || [];
-    const fakeSignalBtns = Object.entries(FAKE_SIGNALS).map(([v, label]) =>
-      `<button type="button" data-group="fakesignals" data-prefix="e" data-value="${v}"
-        onclick="toggleMulti('fakesignals','${v}','e')"
-        class="${MULTI_BASE_CLASS} ${eFakeSignals.includes(v) ? MULTI_ACTIVE_STYLE : INACTIVE_STYLE}">
+    const fakeFibRuleBtns = [['yes','✅ 条件通りだった'],['no','❌ 条件外だった']].map(([v, label]) =>
+      `<button type="button" data-group="fakefibrule" data-prefix="e" data-value="${v}"
+        onclick="selectToggle('fakefibrule','${v}','e')"
+        class="toggle-btn py-2.5 rounded-xl text-xs font-semibold border-2 transition-all active:scale-95
+          ${t.fakeFibRule === v ? TOGGLE_STYLES.fakefibrule[v] : INACTIVE_STYLE}">
         ${label}
       </button>`
     ).join('');
@@ -3349,9 +3324,9 @@
 
           <div id="e-fake-block" class="${fakeBlockHidden} mt-3 pl-3 border-l-4 space-y-3" style="border-color:#ec4899">
             <div>
-              <label class="block text-xs font-semibold uppercase tracking-wide mb-2" style="color:#ec4899">🎣 ダマシの特徴 <span class="font-normal normal-case tracking-normal text-slate-400">当てはまるものすべて</span></label>
-              <div id="e-fakesignals-btns" class="grid grid-cols-1 gap-1.5">${fakeSignalBtns}</div>
-              <input type="hidden" id="e-fakesignals" value="${eFakeSignals.join(',')}">
+              <label class="block text-xs font-semibold uppercase tracking-wide mb-2" style="color:#ec4899">🔢 フィボ38.2〜50%で入り直せる条件だったか</label>
+              <div class="grid grid-cols-2 gap-2">${fakeFibRuleBtns}</div>
+              <input type="hidden" id="e-fakefibrule" value="${t.fakeFibRule || ''}">
             </div>
             <div class="grid grid-cols-2 gap-2">
               <div>
@@ -3369,6 +3344,14 @@
                     class="w-full border border-slate-200 rounded-xl px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-pink-400 select-text">
                   <span class="text-xs text-slate-400 flex-shrink-0">分</span>
                 </div>
+              </div>
+            </div>
+            <div>
+              <label class="block text-xs font-semibold mb-1 text-slate-400">再エントリーまでの時間（手入力）</label>
+              <div class="flex items-center gap-1">
+                <input type="number" id="e-fake-reentry-min" placeholder="例: 45" min="0" step="1" value="${t.fakeReentryMin ?? ''}"
+                  class="w-full border border-slate-200 rounded-xl px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-pink-400 select-text">
+                <span class="text-xs text-slate-400 flex-shrink-0">分</span>
               </div>
             </div>
             <div id="e-slot-fake" class="img-slot" data-prefix="e" data-slot="fake">
@@ -5508,7 +5491,7 @@
   // ============================================================
   function exportCSV() {
     const trades = dbLoad();
-    const headers = ['日時','エグジット日時','ステータス','手法','メイン通貨','サブ通貨','時間足','結果','損益(円)','見送り理由','建値タッチ','MAシェイプ','MA収束期間(h)','プロ同期','損切分類','回避理由','ダマシ特徴','ダマシ深さ(pips)','復帰(分)','入り直し可否','入り直し元ID','再エントリーまで(分)','フィボ戻し(%)','グループID','タグ','メモ'];
+    const headers = ['日時','エグジット日時','ステータス','手法','メイン通貨','サブ通貨','時間足','結果','損益(円)','見送り理由','建値タッチ','MAシェイプ','MA収束期間(h)','プロ同期','損切分類','回避理由','フィボ38-50ルール遵守','ダマシ深さ(pips)','復帰(分)','再エントリー手入力(分)','入り直し可否','入り直し元ID','再エントリーまで(分・自動)','フィボ戻し(%)','グループID','タグ','メモ'];
     const methodLabel = { '1':'乖離埋め', '2':'3波狙い', '3':'その他' };
     const rows = trades.map(t => [
       t.datetime        || '',
@@ -5527,9 +5510,10 @@
       t.proTiming === 'match' ? 'できた' : t.proTiming === 'miss' ? 'できなかった' : '',
       STOPLOSS_TYPES[getStoplossType(t)]?.short || '',
       AVOID_REASONS[t.avoidReason] || '',
-      (t.fakeSignals || []).map(s => FAKE_SIGNALS[s] || s).join(';'),
+      t.fakeFibRule === 'yes' ? '条件通り' : t.fakeFibRule === 'no' ? '条件外' : '',
       t.fakeDepthPips   ?? '',
       t.fakeRecoverMin  ?? '',
+      t.fakeReentryMin  ?? '',
       t.reentryEligible === 'yes' ? '入り直し可' : t.reentryEligible === 'no' ? '不可' : '',
       t.reentryFrom     || '',
       t.reentryElapsedMin ?? '',
@@ -5608,16 +5592,6 @@
     rule:  'ルール逸脱',
     tight: '損切位置が近すぎた',
     other: 'その他',
-  };
-  const FAKE_SIGNALS = {
-    wick:    'ヒゲのみで抜けた（実体で確定せず）',
-    shallow: '損切ラインを僅かに超えただけ',
-    engulf:  '次足で即包み足・反転した',
-    hunt:    '直近高値/安値の更新直後に戻した',
-    event:   '指標・要人発言・仲値など時間帯要因',
-    counter: '上位足の方向と逆向きの抜けだった',
-    level:   'MA／フィボ水準で反転した',
-    spike:   '一過性のボラ急拡大スパイク',
   };
   // 旧 stoplossAvoidable(yes/no) を新3分類に遅延解決する（保存データは書き換えない）
   function getStoplossType(t) {
@@ -6354,19 +6328,24 @@
       const netRecover = done.reduce((s, t) => s + (t.pnl || 0) + (reentryByOrigin[t.id].pnl || 0), 0);
       const execPct  = eligible.length > 0 ? Math.round(done.length / eligible.length * 100) : null;
 
-      // 特徴ランキング：出現回数と、その特徴を含むダマシの入り直し勝率
-      const sigRows = Object.entries(FAKE_SIGNALS).map(([key, label]) => {
-        const withSig = fk.filter(t => (t.fakeSignals || []).includes(key));
-        if (withSig.length === 0) return null;
-        const res = withSig.map(t => reentryByOrigin[t.id]).filter(Boolean);
+      // フィボ38〜50%ルール遵守率と、遵守/非遵守別の入り直し勝率
+      const fibRows = ['yes', 'no'].map(key => {
+        const withKey = fk.filter(t => t.fakeFibRule === key);
+        if (withKey.length === 0) return null;
+        const res = withKey.map(t => reentryByOrigin[t.id]).filter(Boolean);
         const w = res.filter(r => r.pnl > 0).length;
         const l = res.filter(r => r.pnl < 0).length;
         const wr = (w + l) > 0 ? Math.round(w / (w + l) * 100) : null;
-        return { key, label, count: withSig.length, wr, decided: w + l };
-      }).filter(Boolean).sort((a, b) => b.count - a.count);
-
-      const maxCount = sigRows.length ? sigRows[0].count : 1;
-      const sigHtml = sigRows.length ? sigRows.map(s => `
+        return { key, label: key === 'yes' ? '✅ 条件通りだった' : '❌ 条件外だった', count: withKey.length, wr };
+      }).filter(Boolean);
+      const fibKnownCount = fibRows.reduce((s, r) => s + r.count, 0);
+      const fibRulePct = fibKnownCount > 0
+        ? Math.round((fibRows.find(r => r.key === 'yes')?.count || 0) / fibKnownCount * 100)
+        : null;
+      const maxFibCount = fibRows.length ? Math.max(...fibRows.map(r => r.count)) : 1;
+      const sigHtml = fibRows.length ? `
+        <div class="text-[11px] text-slate-500 mb-2">ルール遵守率: <span class="font-bold" style="color:#ec4899">${fibRulePct === null ? '—' : fibRulePct + '%'}</span>（${fibKnownCount}件中）</div>
+        ${fibRows.map(s => `
         <div class="mb-2">
           <div class="flex items-baseline justify-between mb-1 gap-2">
             <span class="text-[11px] font-semibold text-slate-600 min-w-0 flex-1">${s.label}</span>
@@ -6375,10 +6354,10 @@
                 · 入り直し勝率 ${s.wr === null ? '—' : s.wr + '%'}</span></span>
           </div>
           <div class="w-full h-2 rounded-full overflow-hidden" style="background:#f1f5f9">
-            <div class="h-full rounded-full" style="width:${Math.round(s.count / maxCount * 100)}%;background:#ec4899"></div>
+            <div class="h-full rounded-full" style="width:${Math.round(s.count / maxFibCount * 100)}%;background:#ec4899"></div>
           </div>
-        </div>`).join('')
-        : '<p class="text-[11px] text-slate-400">特徴が未入力です</p>';
+        </div>`).join('')}`
+        : '<p class="text-[11px] text-slate-400">フィボ38〜50%ルールの記録が未入力です</p>';
 
       // 閾値分析：pips / 復帰時間のバケット別 入り直し勝率
       const bucketize = (list, field, buckets) => buckets.map(b => {
@@ -6413,7 +6392,7 @@
 
       fakeSection = `
         <div class="pt-3 mt-3" style="border-top:1px solid #f1f5f9">
-          <div class="text-xs font-semibold text-slate-500 mb-2">◆ ダマシの共通点（出現回数順）</div>
+          <div class="text-xs font-semibold text-slate-500 mb-2">◆ フィボ38〜50%ルール遵守</div>
           ${sigHtml}
         </div>
         <div class="pt-3 mt-3" style="border-top:1px solid #f1f5f9">
@@ -6441,7 +6420,10 @@
           <div class="flex items-baseline justify-between text-[11px] py-1">
             <span class="text-slate-500">損切り→再エントリーの平均時間</span>
             <span class="font-bold text-slate-600">${(() => {
-              const mins = reTrades.map(r => r.reentryElapsedMin).filter(m => m != null);
+              // 紐付け済み入り直しは自動計算値、未紐付けは手入力値を使う（同一トレードの重複計上を避ける）
+              const autoMins   = done.map(t => reentryByOrigin[t.id].reentryElapsedMin).filter(m => m != null);
+              const manualMins = fk.filter(t => !done.includes(t) && t.fakeReentryMin != null).map(t => t.fakeReentryMin);
+              const mins = [...autoMins, ...manualMins];
               if (!mins.length) return '—';
               return `${Math.round(mins.reduce((s, m) => s + m, 0) / mins.length)}分`;
             })()}</span>
