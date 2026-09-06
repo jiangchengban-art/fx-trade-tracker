@@ -6,7 +6,7 @@
 .
 ├── index.html              ← 唯一のプロダクトコード
 ├── manifest.json           PWA マニフェスト
-├── sw.js                   Service Worker（オフライン対応・現在 v53）
+├── sw.js                   Service Worker（オフライン対応・現在 v54）
 ├── generate-icons.html     アイコン生成用（不使用）
 └── icons/                  PWA アイコン
 ```
@@ -52,14 +52,15 @@
 - ステータス3タイル + 比率バー + エントリー結果タイル
 - グループ別分類（メイン通貨/サブ通貨/時間足）は削除済み（スルー理由別と重複のため）
 
-### ★ 損切り分類 & ダマシ入り直し（v52-v53）
+### ★ 損切り分類 & ダマシ入り直し（v52-v54）
 - `getStoplossType(t)` — 旧 `stoplossAvoidable`(yes/no) を新3分類に**読み取り時に**解決。統計・履歴カード・CSV は必ずこれ経由（保存データは書き換えない方針）
 - `collectStoplossFields(p, status, result)` — 保存時に分類に合致しない項目を null/[] に落とす共通ガード。handleRegister / saveEdit 両方から使用
 - `updateStoplossBlocks(p, showParent)` — 親（entry かつ損切）と子（②回避理由 / ③ダマシ詳細）の出し分け。非表示時は `clearFakeInputs` で値も画像も破棄
-- `toggleMulti` / `setMultiValues` / `getMultiValues` — 複数選択チェックリスト用（hidden にカンマ区切り）。`selectToggle` は単一選択専用なので混同しないこと
+- **v54 削除**: `toggleMulti` / `setMultiValues` / `getMultiValues` / `FAKE_SIGNALS` — ダマシ特徴チェックリスト廃止に伴い削除（唯一の消費者だった）
+- **v54 新規**: `fakeFibRule`（yes/no）= フィボ38.2～50%で入り直せる条件だったか、`fakeReentryMin` = 再エントリーまでの時間（分・手入力）
 - `findReentryOf(id)` / `_reentryMap` — 元トレード→入り直しの対応。**キャッシュは `saveTradesLocal` で無効化**しているので、localStorage を直接書き換える新コードを足す場合は無効化を忘れないこと
-- `computeReentryElapsedMin(originId, newEntryDatetime)` — 元トレードの決済時刻→入り直しのエントリー時刻までの分数を自動計算（v53新設）
-- `renderStoplossStats(trades)` — 入り直しは期間フィルタ外にあり得るため `dbLoad()` 全件から引く（ダマシ本体は期間フィルタに従う）。統計に「損切り→再エントリーの平均時間」を表示（v53）
+- `computeReentryElapsedMin(originId, newEntryDatetime)` — 元トレードの決済時刻→入り直しのエントリー時刻までの分数を自動計算（v53新設）。v54 統計では自動計算値と手入力値を合算
+- `renderStoplossStats(trades)` — 入り直しは期間フィルタ外にあり得るため `dbLoad()` 全件から引く（ダマシ本体は期間フィルタに従う）。統計に「フィボルール遵守率」と「損切り→再エントリーの平均時間」を表示（v54）
 - **画像スロット `fake` を追加済み**。スロットを増減するときは `IMG_SLOTS` だけを触れば全経路（アップロード・判定・プレビュー・ビューア・履歴サムネイル）が追従する
 
 ### ★ 統計（renderStats）
@@ -918,17 +919,62 @@ images.fake:    string|null   // ③ ダマシ発生チャート（新スロッ�
 
 **最終更新**: 2026-09-05 — 再エントリー経過時間自動記録機能実装完了・構文チェックOK (sw v53・デプロイ待ち)
 
+## 🔧 2026-09-06 セッション：ダマシ記入項目リニューアル（v54）
+
+**背景**
+- v52 の8項目ダマシ特徴チェックリスト（ヒゲのみ/僅かに超過/包み足 など）は記録負担が大きく、統計利用価値が低かった
+- ユーザー要望：実際の再現性が高い「フィボ38～50%での入り直し条件」を優先記録したい
+
+**実装内容**
+- [x] ダマシ特徴チェックリスト完全削除（`FAKE_SIGNALS`、複数選択トグルヘルパー `toggleMulti` 等）✅
+  - 登録/編集フォーム、履歴カード、統計ランキング、CSV 対応箇所を全て削除
+  - 旧データ `fakeSignals` は読取コードのみ削除、保存データは書き換えなし
+- [x] フィボ38.2～50%ルール遵守の記録欄追加（新フィールド `fakeFibRule`: yes/no）✅
+  - ③ダマシ詳細にyes/noトグル
+  - 履歴カード：「🔢 フィボ38～50%: 条件通り / 条件外」バッジ
+  - 統計「◆ フィボ38～50%ルール遵守」新設 → ルール遵守率＋遵守/非遵守別入り直し勝率
+  - CSV列追加
+- [x] 再エントリーまでの時間（手入力）追加（新フィールド `fakeReentryMin`）✅
+  - ③ダマシ詳細に数値入力欄
+  - 統計の平均時間計算：自動計算値（紐付け済み）と手入力値（未紐付け）を重複なく合算
+  - CSV列追加
+- [x] Service Worker v53 → v54 ✅
+- [x] Node.js 構文チェック OK ✅
+- [x] git commit & push 完了（commit 7b1b971） ✅
+
+**テスト結果**
+- ✅ JS構文チェック ALL OK
+- ✅ git diff: -96行 +78行（削減＆簡潔化達成）
+- ✅ CSV ヘッダ・行数一致（26列）
+
+**技術ポイント**
+- 複数選択トグルは `fakeSignals` が唯一の消費者だったため、削除可能に
+- 統計平均時間：`[...autoMins, ...manualMins]` で紐付け/非紐付けを分離計上
+
+**デプロイ**: git commit & push 完了 ✅（Firebase Hosting へのデプロイ待ち）
+
+**最終更新**: 2026-09-06 — ダマシ記入項目をリニューアル・フィボルール遵守追加・再エントリー手入力追加 (sw v54・デプロイ待ち)
+
 ---
 
-## 📋 次セッション優先事項（2026-09-05 現在）
+## 📋 次セッション優先事項（2026-09-06 現在）
 
 ### 🔴 必須（実装優先度 High）
 
+#### v54 Firebase Hosting デプロイ（ダマシ記入項目リニューアル）
+- [ ] **本セッションで実装した v54 を Firebase Hosting にデプロイ**
+  - 変更点: `fakeFibRule`（フィボルール遵守）・`fakeReentryMin`（再エントリー手入力時間）追加
+  - 削除点: `fakeSignals`（ダマシ特徴チェックリスト）・複数選択トグルヘルパー
+  - テスト: PC 実機でダマシ登録時フォーム表示確認（フィボトグル＋再エントリー時間入力）
+  - iPhone 同期確認: PC の新フィールド（v54）が iPhone で正しく受信・表示されるか
+  - **旧フィールド互換性**: v52 以前のダマシレコード（`fakeSignals`）はそのままクラウドに残る → 読取エラーなし
+
 #### v53 Firebase Hosting デプロイ（再エントリー経過時間機能）
-- [ ] **本セッションで実装した v53 を Firebase Hosting にデプロイ**
+- [ ] **前セッション v53 の Firebase Hosting デプロイ（まだ未実施）**
   - 変更点: `reentryElapsedMin` フィールド・自動計算・履歴表示・統計表示・CSV 列
   - テスト: PC 実機で損切り→入り直し登録 → 「N分後」表示確認
   - iPhone 同期確認: PC の新フィールドが iPhone で正しく受信・表示されるか
+  - **優先度**: v54 の後ばかりではなく v53 も同時デプロイ可
 
 #### iPhone 新規登録での画像アップロード実装（v48 拡張）
 - [ ] **iPhone Safari から新規トレード登録時に、画像を Firebase に自動アップロード**
@@ -966,8 +1012,8 @@ images.fake:    string|null   // ③ ダマシ発生チャート（新スロッ�
 
 ## 💾 リソース＆リンク
 
-**コード**: [index.html](index.html) (v53・再エントリー経過時間自動記録) / [sw.js](sw.js) (v53)
+**コード**: [index.html](index.html) (v54・ダマシ記入項目リニューアル) / [sw.js](sw.js) (v54)
 **ドキュメント**: [CLAUDE.md](CLAUDE.md) / [MEMORY.md](MEMORY.md)
 **リモート**: https://github.com/jiangchengban-art/fx-trade-tracker
-**ライブ**: https://fx-trade-tracker-de055.web.app (v52 現行・v53 デプロイ待ち)
-**最新セッション記録**: `memory/archived_session_2026_09_05_reentry_elapsed_min.md`
+**ライブ**: https://fx-trade-tracker-de055.web.app (v52 現行・v53/v54 デプロイ待ち)
+**最新セッション記録**: `memory/archived_session_2026_09_06_damage_fields_refactor.md`
